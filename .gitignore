@@ -23,3 +23,9 @@ appsettings.Local.json
 
 # team runtime state (not product)
 .agent-teams/
+
+# built NuGet packages (regenerable, see docs/release.md)
+/packages/
+
+# release archives ARE committed (product deliverable) — override [Rr]elease/
+!release/

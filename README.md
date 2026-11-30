@@ -6,11 +6,16 @@
 Реализация написана с нуля строго по публичной документации; код других ботов не использовался.
 
 ```
-src/MaxBotKit/          — библиотека
-tests/MaxBotKit.Tests/  — 64 unit-теста (мок HTTP, без сети и токена)
-examples/EchoBot/       — консольный echo-бот (~120 строк): команды, клавиатуры, счётчик в state machine
-examples/BookingBot/    — вертикаль «запись клиентов + напоминания» (барбершоп/автосервис/студия/репетитор)
-tests/BookingBot.Tests/ — 41 тест вертикали (фейковый IMaxBotApi + in-memory SQLite + тестовый Hangfire)
+src/MaxBotKit/                 — библиотека (NuGet: MaxBotKit)
+tests/MaxBotKit.Tests/         — 64 unit-теста (мок HTTP, openssl-PKI для CA-тестов, без сети и токена)
+examples/EchoBot/              — консольный echo-бот (~120 строк): команды, клавиатуры, счётчик в state machine
+examples/BookingBot/           — вертикаль «запись клиентов + напоминания» (барбершоп/автосервис/студия/репетитор)
+tests/BookingBot.Tests/        — 41 тест вертикали (фейковый IMaxBotApi + in-memory SQLite + тестовый Hangfire)
+templates/MaxBotKit.Templates/ — dotnet new шаблон maxbot-bot (упаковывается в MaxBotKit.Templates.nupkg)
+packages/                      — собранные nupkg (MaxBotKit, MaxBotKit.Templates)
+release/                       — релизный архив MaxBotKit-X.Y.Z.zip (продаваемый комплект)
+docs/api-tour.md               — API-тур библиотеки с рабочими примерами
+docs/release.md                — пайплайн релиза и официальный состав архива
 ```
 
 ## Быстрый старт за 5 минут
@@ -80,6 +85,25 @@ await host.RunAsync(); // long polling стартует сам, с ретрая�
 `CaCertificates` — опциональный бандл CA-корней для TLS, см. раздел
 [«TLS в РФ: корень Минцифры»](#tls-в-рф-корень-минцифры).
 
+## Шаблон `dotnet new maxbot-bot`
+
+Каркас нового бота на ките — одной командой. Шаблон упакован в
+`MaxBotKit.Templates.nupkg` (собирается из `templates/`):
+
+```bash
+dotnet new install packages/MaxBotKit.Templates.1.0.0.nupkg
+dotnet new maxbot-bot -o MyBot
+cd MyBot
+export MAX_BOT_TOKEN="<ваш токен>"
+dotnet run
+```
+
+Внутри шаблона: `AddMaxBotKit` в одну строку, фейл-фаст без токена с
+инструкцией (exit 1), `/start` и `/help`, эхо, inline-клавиатура
+(callback + link) и toast на кнопку. `MaxBotKit` резолвится из локального
+фида `packages/` (корневой `nuget.config` релизного архива уже указывает
+на него) — интернет для restore не обязателен.
+
 ## Вертикаль: бот записи клиентов (BookingBot)
 
 Готовый продаваемый продукт на ките — **запись + напоминания** для бизнеса услуг
@@ -108,6 +132,10 @@ dotnet run --project examples/BookingBot
 справочник настроек, переход на Postgres и production-заметки.
 
 ## Что умеет библиотека
+
+Полный API-тур с рабочими примерами (конфиг, отправка, клавиатуры,
+callback'и, state machine, ошибки, тестирование) —
+[docs/api-tour.md](docs/api-tour.md).
 
 | Возможность | API |
 |---|---|
@@ -203,11 +231,22 @@ sudo update-ca-certificates
 `export SSL_CERT_FILE=/path/to/bundle.pem`. При пути 2 секция `CaCertificates`
 не нужна — хендлер остаётся стандартным.
 
+## Релизный архив
+
+Продаваемый «под ключ» комплект — `release/MaxBotKit-1.0.0.zip`:
+библиотека (nupkg + исходники), шаблон `dotnet new`, оба демо-бота,
+тесты, docs, MIT-лицензия и офлайн-фид `packages/`.
+Официальный состав и пайплайн сборки — [docs/release.md](docs/release.md).
+
 ## Сборка и проверка офлайн
 
 ```bash
 dotnet build MaxBotKit.sln   # 0 warnings (warnings as errors)
 dotnet test  MaxBotKit.sln   # все зелёные, моки HTTP — сеть не нужна
+
+# nupkg-пакеты:
+dotnet pack src/MaxBotKit/MaxBotKit.csproj -c Release -o packages
+dotnet pack templates/MaxBotKit.Templates/MaxBotKit.Templates.csproj -c Release -o packages
 ```
 
 ## План развития
@@ -218,5 +257,5 @@ dotnet test  MaxBotKit.sln   # все зелёные, моки HTTP — сеть
 
 ## Лицензия / дисклеймер
 
-MIT. Проект независимый; MAX и MAX Bot API — товарные знаки их правообладателей.
+MIT (файл `LICENSE`). Проект независимый; MAX и MAX Bot API — товарные знаки их правообладателей.
 Перед публикацией бота сверяйтесь с [правилами платформы](https://dev.max.ru/docs/legal/rules/).

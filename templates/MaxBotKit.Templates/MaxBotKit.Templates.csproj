@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Template package for `dotnet new`.
+    Packs the content/ folder (a ready MAX bot on MaxBotKit) into
+    MaxBotKit.Templates.<version>.nupkg, installable via
+        dotnet new install MaxBotKit.Templates.1.0.0.nupkg
+    after which `dotnet new maxbot-bot` scaffolds a new bot.
+    See docs/release.md for the full packaging pipeline.
+  -->
+
+  <PropertyGroup>
+    <PackageType>Template</PackageType>
+    <PackageId>MaxBotKit.Templates</PackageId>
+    <Description>dotnet new template: a ready MAX bot (.NET 8) on the MaxBotKit library — long polling, keyboards, callbacks out of the box.</Description>
+    <PackageTags>max;bot;template;maxbotkit;starter</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="maxbot-bot/**" />
+    <Compile Remove="**/*" />
+    <None Remove="maxbot-bot/**" />
+  </ItemGroup>
+
+</Project>

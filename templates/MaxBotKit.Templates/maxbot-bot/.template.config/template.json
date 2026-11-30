@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "MaxBotKit",
+  "classifications": [ "Bot", "MAX", "Console" ],
+  "identity": "MaxBotKit.Bot.CSharp",
+  "name": "MAX bot (MaxBotKit)",
+  "shortName": "maxbot-bot",
+  "sourceName": "MaxBotBot",
+  "preferNameDirectory": true,
+  "tags": {
+    "language": "C#",
+    "type": "project"
+  }
+}
