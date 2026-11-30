@@ -1,0 +1,118 @@
+{
+  "$schema": "https://maxbotkit.dev/schema/scenario-1.0.json",
+  "schemaVersion": 1,
+  "id": "booking",
+  "name": "Запись на услугу",
+  "description": "Мини-барбершоп: выбор услуги, мастера, времени; заявка, контакт, напоминание.",
+  "entry": "start",
+  "limits": { "maxSteps": 40, "sessionTtlMinutes": 60 },
+  "vars": { "businessName": "Барбершоп «Топор»" },
+  "nodes": [
+    { "id": "start", "type": "start", "next": "greet" },
+
+    { "id": "greet", "type": "message",
+      "text": "💈 {{businessName}} — онлайн-запись\n\nВыберите услугу и время — мастер подтвердит, а мы напомним о визите.",
+      "next": "main-menu" },
+
+    { "id": "main-menu", "type": "menu", "text": "С чего начнём? 👇",
+      "rows": [
+        [ { "text": "🗓 Записаться", "goto": "choose-service" } ],
+        [ { "text": "ℹ️ О нас", "goto": "about" } ]
+      ] },
+
+    { "id": "about", "type": "message",
+      "text": "Мы каждый день 9:00–20:00. Запись — кнопками, напоминание — за сутки.",
+      "next": "main-menu" },
+
+    { "id": "choose-service", "type": "menu", "text": "Что выбираем? 👇",
+      "rows": [
+        [ { "text": "✂️ Стрижка — 1 500 ₽", "goto": "choose-master",
+            "save": { "var": "serviceId", "value": "haircut" } } ],
+        [ { "text": "🪒 Борода — 900 ₽", "goto": "choose-master",
+            "save": { "var": "serviceId", "value": "beard" } } ],
+        [ { "text": "💈 Стрижка + борода — 2 100 ₽", "goto": "choose-master",
+            "save": { "var": "serviceId", "value": "complex" } } ],
+        [ { "text": "✖️ Отмена", "goto": "bye" } ]
+      ] },
+
+    { "id": "choose-master", "type": "menu", "text": "Кого из мастеров?",
+      "rows": [
+        [ { "text": "👤 Анна", "goto": "choose-date",
+            "save": { "var": "masterId", "value": "anna" } } ],
+        [ { "text": "👤 Павел", "goto": "choose-date",
+            "save": { "var": "masterId", "value": "pavel" } } ],
+        [ { "text": "⬅️ Назад", "goto": "choose-service" } ]
+      ] },
+
+    { "id": "choose-date", "type": "menu",
+      "text": "Когда удобно? (мастер {{masterId}})",
+      "source": { "provider": "booking", "action": "dates",
+                  "args": { "service": "{{serviceId}}", "master": "{{masterId}}" } },
+      "onSelect": "choose-slot",
+      "onEmpty": "no-slots" },
+
+    { "id": "choose-slot", "type": "menu",
+      "text": "📅 {{date}} — свободные окна (UTC+3):",
+      "source": { "provider": "booking", "action": "slots",
+                  "args": { "service": "{{serviceId}}", "master": "{{masterId}}", "date": "{{date}}" } },
+      "onSelect": "confirm-booking",
+      "rowsTail": [ [ { "text": "⬅️ Другой день", "goto": "choose-date" } ] ],
+      "onEmpty": "no-slots" },
+
+    { "id": "no-slots", "type": "message",
+      "text": "В этот день свободных окон нет 🙏 Выберите другое:",
+      "next": "choose-date" },
+
+    { "id": "confirm-booking", "type": "menu",
+      "text": "💈 {{businessName}} — проверьте запись\n\n{{serviceId}} · мастер {{masterId}}\n📅 {{date}} в {{time}}\n\nВсё верно?",
+      "rows": [
+        [ { "text": "✅ Подтвердить запись", "goto": "save-booking" } ],
+        [ { "text": "⬅️ Другое время", "goto": "choose-slot" } ]
+      ] },
+
+    { "id": "save-booking", "type": "record", "target": "booking",
+      "fields": {
+        "service": "{{serviceId}}", "master": "{{masterId}}",
+        "startUnix": "{{slotUnix}}", "remindOffsetHours": 24
+      },
+      "saveAs": "recordId",
+      "next": "is-returning" },
+
+    { "id": "is-returning", "type": "condition", "text": "",
+      "branches": [
+        { "when": { "var": "visitsCount", "op": "gte", "value": 1 }, "goto": "ask-phone" }
+      ],
+      "else": "ask-name" },
+
+    { "id": "ask-name", "type": "question",
+      "text": "Как вас зовут?",
+      "saveTo": "customerName",
+      "validate": { "type": "text", "minLength": 2, "maxLength": 60, "pattern": "^[^0-9]+$" },
+      "retryText": "Напишите имя без цифр (2–60 символов) 🙂",
+      "maxRetries": 2,
+      "onFail": "give-up",
+      "next": "ask-phone" },
+
+    { "id": "give-up", "type": "end",
+      "text": "Не получилось записать 🙏 Напишите /start, когда будете готовы." },
+
+    { "id": "ask-phone", "type": "capture", "kind": "contact",
+      "text": "Нужен телефон: на него придёт напоминание. Нажмите кнопку — MAX подставит номер из профиля.",
+      "buttonText": "📱 Поделиться телефоном",
+      "saveTo": { "phone": "phone" },
+      "onSkip": "give-up",
+      "timeoutMinutes": 10,
+      "onTimeout": "give-up" },
+
+    { "id": "remind-day-before", "type": "reminder",
+      "at": { "var": "recordId.remindAtUnix" },
+      "text": "⏰ Завтра запись в {{businessName}} ({{serviceId}}, мастер {{masterId}}). Перенести/отменить — /start",
+      "then": null,
+      "next": "done" },
+
+    { "id": "done", "type": "end",
+      "text": "⏳ Заявка отправлена! Мастер подтвердит, и мы напомним о визите." },
+
+    { "id": "bye", "type": "end", "text": "До встречи! 👋 Новая запись — /start" }
+  ]
+}
