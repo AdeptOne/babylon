@@ -10,6 +10,7 @@ import { autoLayout, renderCanvas, type Layout, type NodePos } from "./canvas";
 import { newNodeDefaults, renderNodeForm, type FormCtx } from "./forms";
 import { renderIssuePanel, renderStatusBadge } from "./panel";
 import { downloadFile, hasFsAccess, pickScenarioFile, writeFileAtomic, type FsFileHandle } from "./fs";
+import { ChatPanel } from "./chat";
 
 export class EditorApp {
   scenario: Scenario | null = null;
@@ -27,6 +28,9 @@ export class EditorApp {
   private badge: HTMLElement;
   private statusLine: HTMLElement;
   private validationTimer: number | null = null;
+  private chatPanel: ChatPanel | null = null;
+  private chatOpen = false;
+  private lastPreviewText: string | null = null;
 
   constructor(deps: {
     canvas: HTMLElement;
@@ -83,6 +87,7 @@ export class EditorApp {
     this.layout = autoLayout(scenario);
     this.selected = null;
     this.dirty = false;
+    this.lastPreviewText = null; // новый файл → предпросмотр перезапустится
     this.scheduleValidation();
     this.renderAll();
   }
@@ -234,6 +239,7 @@ export class EditorApp {
       this.formPanel.appendChild(hint);
       return;
     }
+    this.refreshChatIfStale();
     const entry = buildIndex(this.scenario).byId.get(this.selected);
     if (!entry) {
       this.formPanel.textContent = `Узел «${this.selected}» не найден`;
@@ -257,6 +263,32 @@ export class EditorApp {
     if (!this.scenario) return;
     this.layout = autoLayout(this.scenario);
     this.renderAll();
+  }
+
+  // ---------------------------------------------------------------- preview (R5)
+
+  /** Показать/скрыть панель предпросмотра; движок создаётся на первом открытии. */
+  toggleChat(chatEl: HTMLElement): void {
+    this.chatOpen = !this.chatOpen;
+    chatEl.style.display = this.chatOpen ? "" : "none";
+    if (this.chatOpen) {
+      if (!this.chatPanel) {
+        this.chatPanel = new ChatPanel(chatEl, {
+          getScenarioText: () => (this.scenario ? serializeScenario(this.scenario) : ""),
+        });
+      }
+      this.chatPanel.refresh();
+    }
+  }
+
+  /** Автообновление предпросмотра: текст сценария изменился → движок заново. */
+  refreshChatIfStale(): void {
+    if (!this.chatOpen || !this.chatPanel || !this.scenario) return;
+    const text = serializeScenario(this.scenario);
+    if (text !== this.lastPreviewText) {
+      this.lastPreviewText = text;
+      this.chatPanel.refresh();
+    }
   }
 }
 

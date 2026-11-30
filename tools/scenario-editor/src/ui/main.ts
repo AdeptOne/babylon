@@ -26,6 +26,7 @@ appEl.innerHTML = `
       <option value="end">end</option>
     </select>
     <button id="btn-layout" class="btn" type="button">⌗ Авто-раскладка</button>
+    <button id="btn-chat" class="btn" type="button" title="R5: поговорить с ботом на текущем сценарии (движок в памяти)">💬 Предпросмотр</button>
     <span class="toolbar-sep"></span>
     <button id="btn-save" class="btn btn-primary" type="button">💾 Сохранить</button>
     <span id="status-badge" class="status-badge status-idle">сценарий не открыт</span>
@@ -39,6 +40,7 @@ appEl.innerHTML = `
       <div id="form-panel" class="form-panel"></div>
       <div id="issue-panel" class="issue-panel"></div>
     </aside>
+    <aside id="chat-col" class="chat-col" style="display:none"></aside>
   </main>
   <input id="file-input" type="file" accept=".json,application/json" style="display:none" />
 `;
@@ -64,6 +66,7 @@ document.getElementById("file-input")!.addEventListener("change", (e) => {
 });
 document.getElementById("btn-sample")!.addEventListener("click", () => app.loadSample(sampleRaw));
 document.getElementById("btn-save")!.addEventListener("click", () => void app.save());
+document.getElementById("btn-chat")!.addEventListener("click", () => app.toggleChat(document.getElementById("chat-col")!));
 document.getElementById("btn-layout")!.addEventListener("click", () => app.autoArrange());
 document.getElementById("sel-addtype")!.addEventListener("change", (e) => {
   const sel = e.target as HTMLSelectElement;
