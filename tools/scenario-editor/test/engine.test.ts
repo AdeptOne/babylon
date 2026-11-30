@@ -267,7 +267,7 @@ describe("t29: condition op=\"in\" матчится с value-массивом (�
     }
   });
 
-  it("скалярный in = оборонительный eq (C#-валидатор отвергает E132; в TS-валидаторе правила пока нет)", () => {
+  it("скалярный in отвергается валидатором (E132 — паритет с C#, t30)", () => {
     const json = JSON.stringify({
       schemaVersion: 1, id: "cineq", entry: "start", vars: { v: "x" },
       nodes: [
@@ -279,8 +279,11 @@ describe("t29: condition op=\"in\" матчится с value-массивом (�
         { id: "els", type: "end", text: "ELSE" },
       ],
     });
-    const { events, engine } = collect();
-    engine(json).start();
-    expect(botTexts(events).at(-1)).toBe("HIT");
+    // C#-валидатор такой файл не грузит (E132 «in требует value-массив»); с t30 TS-валидатор
+    // тоже, и PreviewEngine (он валидирует в конструкторе) не стартует. Оборотный eq в
+    // матчере зеркала остаётся как защита на случай ручной загрузки — но coverage этой ветки
+    // теперь требует белого теста на матчер, а не сценария валидаторского прогона.
+    const { engine } = collect();
+    expect(() => engine(json)).toThrow(/E132/);
   });
 });

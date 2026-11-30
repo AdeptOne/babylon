@@ -52,6 +52,22 @@ export interface Issue {
   hint?: string;
 }
 
+/**
+ * Операторы condition — паритет с C# `ScenarioValidator.Operators` (§7.5).
+ * TS-валидатор не имеет права принимать то, что отвергнет загрузка движком (t30).
+ */
+const CONDITION_OPS = ["eq", "ne", "contains", "startsWith", "gt", "gte", "lt", "lte", "exists", "notExists", "in"] as const;
+
+/** Паритет `ScenarioLimits.MaxConditionBranches` = 30 (E131). */
+const MAX_CONDITION_BRANCHES = 30;
+
+/** Известные лимиты и их диапазоны — паритет `ScenarioValidator.ValidateLimits` (E010/E021). */
+const LIMIT_RANGES: Record<string, [number, number]> = {
+  maxSteps: [1, 200],
+  maxHopsPerUpdate: [1, 30],
+  sessionTtlMinutes: [1, 1440],
+};
+
 const err = (
   code: string,
   nodeId: string | null,
@@ -76,6 +92,7 @@ function textFields(node: any): Array<{ path: string; value: unknown }> {
   const out: Array<{ path: string; value: unknown }> = [];
   const t = (path: string) => out.push({ path, value: node?.[path] });
   t("text");
+  t("question"); // C# TemplateFields = text|question|retryText|buttonText (E321/E311/E312, t30)
   t("retryText");
   t("buttonText");
   if (node?.type === "menu") {
@@ -133,6 +150,37 @@ export function validateParsed(scenario: Scenario): Issue[] {
 
   if (nodes.length > MAX_NODES) {
     issues.push(err("E004", null, "nodes", `узлов ${nodes.length} — больше лимита ${MAX_NODES}`));
+  }
+
+  // Пустой nodes[] движок отвергает как E002 («the scenario has no nodes») — редактор обязан
+  // показать это до публикации (паритет ScenarioValidator.cs:40-42, t30).
+  if (nodes.length === 0) {
+    issues.push(err("E002", null, "nodes", "в сценарии нет ни одного узла — загрузка отклонена", "добавьте хотя бы start → end"));
+  }
+
+  // limits: только известные ключи, значения — число в диапазоне движка
+  // (паритет ScenarioValidator.ValidateLimits: неизвестный ключ E010, значение вне диапазона E021, t30).
+  const limits = (scenario as Record<string, unknown>).limits;
+  if (limits !== undefined && limits !== null) {
+    if (typeof limits !== "object" || Array.isArray(limits)) {
+      issues.push(err("E021", null, "limits", "limits должен быть объектом вида { maxSteps: 40 }"));
+    } else {
+      for (const [key, value] of Object.entries(limits as Record<string, unknown>)) {
+        const range = LIMIT_RANGES[key];
+        if (!range) {
+          issues.push(
+            err("E010", null, `limits.${key}`, `неизвестный лимит «${key}»`, `известны: ${Object.keys(LIMIT_RANGES).join(", ")}`),
+          );
+          continue;
+        }
+        const [min, max] = range;
+        if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max) {
+          issues.push(
+            err("E021", null, `limits.${key}`, `лимит «${key}» должен быть числом в [${min}..${max}], задано ${JSON.stringify(value)}`, `жёсткий потолок движка: ${key} ≤ ${max} (§5.4)`),
+          );
+        }
+      }
+    }
   }
 
   const scenarioId = typeof scenario.id === "string" ? scenario.id : "";
@@ -238,27 +286,65 @@ export function validateParsed(scenario: Scenario): Issue[] {
       }
     }
 
-    // condition (E131/E132)
+    // condition (E131/E132) — полный паритет C# ValidateCondition (ScenarioValidator.cs:648-699, t30):
+    // E131 = структура (ветки/кап/when/when.var), E132 = семантика оператора (op/value/in) и else.
     if (type === "condition") {
       const branches = node.branches;
       if (!Array.isArray(branches) || branches.length === 0) {
-        issues.push(err("E131", nid || null, np("branches"), `${nidMsg}: branches пуст — условие без веток`));
+        issues.push(err("E131", nid || null, np("branches"), `${nidMsg}: branches пусты — condition требует непустой массив веток (§7.5/E131)`));
       } else {
+        if (branches.length > MAX_CONDITION_BRANCHES) {
+          issues.push(
+            err("E131", nid || null, np("branches"), `${nidMsg}: веток ${branches.length} — больше лимита ${MAX_CONDITION_BRANCHES}`),
+          );
+        }
         branches.forEach((b: any, bi: number) => {
-          if (!b || typeof b !== "object") {
+          const branchOk = b !== null && typeof b === "object" && !Array.isArray(b);
+          const when = branchOk && b.when !== null && typeof b.when === "object" && !Array.isArray(b.when) ? b.when : null;
+          if (!when) {
+            // C#: `branches[i] is not JsonObject || branch["when"] is not JsonObject` → E131.
+            issues.push(
+              err("E131", nid || null, np(`branches[${bi}].when`), `${nidMsg}: branches[${bi}].when отсутствует или не объект — нужна форма { var, op, value }`),
+            );
+          } else {
+            const op = typeof when.op === "string" ? when.op : null;
+            if (op === null || !(CONDITION_OPS as readonly string[]).includes(op)) {
+              issues.push(
+                err("E132", nid || null, np(`branches[${bi}].when.op`), `${nidMsg}: неизвестный оператор «${op ?? "<не задан>"}»`, `v1: ${CONDITION_OPS.join(", ")}`),
+              );
+            } else if (op !== "exists" && op !== "notExists" && (when.value === undefined || when.value === null)) {
+              issues.push(
+                err("E132", nid || null, np(`branches[${bi}].when.value`), `${nidMsg}: оператор «${op}» требует value (с чем сравнивать)`),
+              );
+            } else if (op === "in" && !Array.isArray(when.value)) {
+              // Движок такой value вообще не матчит (expected остаётся null → ветка ложна),
+              // поэтому скалярный in — мёртвая ветка; загрузка это отвергает (E132).
+              issues.push(
+                err(
+                  "E132",
+                  nid || null,
+                  np(`branches[${bi}].when.value`),
+                  `${nidMsg}: «in» требует value-массив, задано ${JSON.stringify(when.value) ?? "ничего"}`,
+                  'например { "op": "in", "value": ["pro", "team"] }',
+                ),
+              );
+            }
+            if (typeof when.var !== "string" || !when.var) {
+              issues.push(
+                err("E131", nid || null, np(`branches[${bi}].when.var`), `${nidMsg}: when.var должен быть строкой — именем переменной`),
+              );
+            }
+          }
+          if (!branchOk) {
             issues.push(err("E022", nid || null, np(`branches[${bi}]`), `${nidMsg}: branches[${bi}] не объект`));
-            return;
-          }
-          if (!b.when || typeof b.when.var !== "string" || typeof b.when.op !== "string") {
-            issues.push(err("E022", nid || null, np(`branches[${bi}].when`), `${nidMsg}: branches[${bi}].when требует var и op`));
-          }
-          if (typeof b.goto !== "string" || !b.goto) {
+          } else if (typeof b.goto !== "string" || !b.goto) {
+            // Строже движка намеренно: ветка без goto никуда не ведёт, и загрузка это «не заметит».
             issues.push(err("E022", nid || null, np(`branches[${bi}].goto`), `${nidMsg}: branches[${bi}] без goto`));
           }
         });
       }
       if (typeof node.else !== "string" || !node.else) {
-        issues.push(err("E132", nid || null, np("else"), `${nidMsg}: condition без else (обязателен — куда пойти, если ни одна ветка не сработала)`));
+        issues.push(err("E132", nid || null, np("else"), `${nidMsg}: condition без else (обязателен — куда пойти, если ни одна ветка не сработала)`, "else → id узла"));
       }
     }
 
@@ -348,6 +434,95 @@ export function validateParsed(scenario: Scenario): Issue[] {
     // capture
     if (type === "capture" && node.kind !== undefined && node.kind !== "contact") {
       issues.push(err("E022", nid || null, np("kind"), `${nidMsg}: capture.kind v1 поддерживает только "contact"`));
+    }
+
+    // обязательные поля по типам — паритет C# E021 (ScenarioValidator.ValidateNodes, t30).
+    // NB: shape-ошибки, которые TS исторически зовёт E022 (capture.kind, record.target, goto кнопки),
+    // оставлены как есть: движок для них выдаёт E021 — соответствие кодов зафиксировано в README.
+    const nonEmpty = (v: unknown): boolean => typeof v === "string" && v.trim().length > 0;
+    if (type === "message" && !nonEmpty(node.text)) {
+      issues.push(err("E021", nid || null, np("text"), `${nidMsg}: message без text`));
+    }
+    if (type === "question") {
+      if (!nonEmpty(node.text) && !nonEmpty(node.question)) {
+        issues.push(err("E021", nid || null, np("text"), `${nidMsg}: question требует text (или question)`));
+      }
+      if (!nonEmpty(node.saveTo)) {
+        issues.push(err("E021", nid || null, np("saveTo"), `${nidMsg}: question требует saveTo — имя переменной для ответа`));
+      }
+      if (node.maxRetries !== undefined && (typeof node.maxRetries !== "number" || !Number.isInteger(node.maxRetries) || node.maxRetries < 0 || node.maxRetries > 10)) {
+        issues.push(err("E021", nid || null, np("maxRetries"), `${nidMsg}: maxRetries — целое 0..10, задано ${JSON.stringify(node.maxRetries)}`));
+      }
+      const validate = node.validate;
+      if (validate !== undefined && validate !== null) {
+        if (typeof validate !== "object" || Array.isArray(validate)) {
+          issues.push(err("E021", nid || null, np("validate"), `${nidMsg}: validate должен быть объектом`));
+        } else {
+          const vtype = (validate as Record<string, unknown>).type;
+          if (vtype !== undefined && vtype !== "text" && vtype !== "number" && vtype !== "phone") {
+            issues.push(err("E021", nid || null, np("validate.type"), `${nidMsg}: validate.type «${String(vtype)}» неизвестен`, "v1: text, number, phone"));
+          }
+          const pattern = (validate as Record<string, unknown>).pattern;
+          if (pattern !== undefined) {
+            if (typeof pattern !== "string" || pattern.length > 200) {
+              issues.push(err("E021", nid || null, np("validate.pattern"), `${nidMsg}: validate.pattern — строка до 200 символов`));
+            } else {
+              try {
+                new RegExp(pattern);
+              } catch (e) {
+                issues.push(err("E021", nid || null, np("validate.pattern"), `${nidMsg}: validate.pattern не компилируется: ${(e as Error).message}`));
+              }
+            }
+          }
+        }
+      }
+    }
+    if (type === "capture") {
+      if (!nonEmpty(node.text)) {
+        issues.push(err("E021", nid || null, np("text"), `${nidMsg}: capture требует text`));
+      }
+      if (!nonEmpty(node.buttonText)) {
+        issues.push(err("E021", nid || null, np("buttonText"), `${nidMsg}: capture требует buttonText (подпись кнопки запроса контакта)`));
+      }
+      const saveTo = node.saveTo;
+      if (!saveTo || typeof saveTo !== "object" || Array.isArray(saveTo) || Object.keys(saveTo).length === 0) {
+        issues.push(err("E021", nid || null, np("saveTo"), `${nidMsg}: capture требует saveTo — карту поля контакта → переменная`));
+      }
+      if (node.timeoutMinutes !== undefined && (typeof node.timeoutMinutes !== "number" || !(node.timeoutMinutes > 0))) {
+        issues.push(err("E021", nid || null, np("timeoutMinutes"), `${nidMsg}: timeoutMinutes должен быть положительным числом`));
+      } else if (node.timeoutMinutes !== undefined && !nonEmpty(node.onTimeout)) {
+        // Статическое предупреждение движка (не runtime): таймер есть, а идти некуда.
+        issues.push(warn("W531", nid || null, np("timeoutMinutes"), `${nidMsg}: timeoutMinutes без onTimeout — по таймауте сессия просто закроется`));
+      }
+    }
+    if (type === "record" && node.fields !== undefined) {
+      if (typeof node.fields !== "object" || node.fields === null || Array.isArray(node.fields)) {
+        issues.push(err("E021", nid || null, np("fields"), `${nidMsg}: record.fields должен быть объектом`));
+      }
+    }
+    if (type === "reminder" && !nonEmpty(node.text)) {
+      issues.push(err("E021", nid || null, np("text"), `${nidMsg}: reminder требует text`));
+    }
+    if (type === "menu") {
+      const hasRows = Array.isArray(node.rows) && node.rows.length > 0;
+      if (!hasRows && !node.source) {
+        issues.push(err("E021", nid || null, np("rows"), `${nidMsg}: menu требует rows или source`));
+      }
+      for (const key of ["rows", "rowsTail"] as const) {
+        const rowsK = node[key];
+        if (!Array.isArray(rowsK)) continue;
+        rowsK.forEach((row: any, r: number) => {
+          if (!Array.isArray(row)) {
+            issues.push(err("E021", nid || null, np(`${key}[${r}]`), `${nidMsg}: ${key}[${r}] должен быть массивом кнопок`));
+            return;
+          }
+          row.forEach((btn: any, c: number) => {
+            if (btn && typeof btn === "object" && !nonEmpty(btn.text)) {
+              issues.push(err("E021", nid || null, np(`${key}[${r}][${c}].text`), `${nidMsg}: кнопка ${key}[${r}][${c}] без text`));
+            }
+          });
+        });
+      }
     }
 
     // тексты: лимит (E321)
