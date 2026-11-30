@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Inter','Segoe UI',system-ui,sans-serif; }
+  body { width:1560px; background:#f2f4f8; padding:34px 40px; color:#141a26; }
+  h1 { font-size:31px; font-weight:800; }
+  .sub { color:#5b6575; font-size:15.5px; margin:6px 0 24px; }
+  .row { display:grid; grid-template-columns:repeat(4,1fr); gap:22px; align-items:stretch; }
+  .card { background:#fff; border:1px solid #dde3ec; border-radius:16px; padding:20px 22px; position:relative; box-shadow:0 2px 8px rgba(20,26,38,.05); }
+  .card h2 { font-size:18.5px; font-weight:800; margin-bottom:2px; }
+  .card .tag { font-size:11.5px; font-weight:700; letter-spacing:.6px; padding:3px 10px; border-radius:999px; display:inline-block; margin-bottom:10px; }
+  .done  .tag { background:#def5e8; color:#126a3d; }
+  .now   .tag { background:#fdeecd; color:#8a5b00; }
+  .next  .tag { background:#e3e9f6; color:#2d4a9e; }
+  .dream .tag { background:#ece5f9; color:#5b2ea6; }
+  .who { font-size:13px; color:#5b6575; margin:10px 0; line-height:1.4; }
+  .who b { color:#141a26; }
+  ul { list-style:none; margin-top:6px; }
+  li { font-size:13.8px; line-height:1.42; padding:5px 0 5px 21px; position:relative; }
+  li::before { content:'▸'; position:absolute; left:2px; color:#8fa0c0; }
+  .card::after { content:'→'; position:absolute; right:-19px; top:47%; font-size:26px; color:#9aa8c2; font-weight:700; }
+  .card.last::after { content:''; }
+  .bridge { margin-top:24px; background:#fff; border:2px solid #c9a24b; border-radius:16px; padding:18px 24px; }
+  .bridge h2 { font-size:19px; font-weight:800; color:#8a5b00; margin-bottom:10px; }
+  .bridge .cols { display:grid; grid-template-columns:1fr 1fr 1fr; gap:26px; }
+  .bridge h3 { font-size:14.5px; font-weight:800; margin-bottom:5px; }
+  .bridge p { font-size:13.3px; color:#3c4557; line-height:1.45; }
+  .rule { margin-top:18px; background:#141a26; color:#e8edf5; border-radius:14px; padding:16px 24px; font-size:15px; line-height:1.55; }
+  .rule b { color:#ffd479; }
+  .foot { color:#5b6575; font-size:12.5px; margin-top:14px; }
+</style>
+</head>
+<body>
+  <h1>От конфигов — к управлению ботом из браузера</h1>
+  <div class="sub">babylon · MAX Bot Kit: как пользователь будет жить в web-морде, а конфиги останутся «под капотом». 01.12.2026</div>
+
+  <div class="row">
+    <div class="card done">
+      <span class="tag">✅ ГОТОВО · v1.1</span>
+      <h2>Файлы + CLI</h2>
+      <div class="who">Пользователь: <b>редактор + JSON</b><br>Разработчик: тот же JSON, git</div>
+      <ul>
+        <li>scenario.json — сценарий бота</li>
+        <li>appsettings.json — токен, реестр, база</li>
+        <li>редактор: граф мышкой, живая валидация, 68 тестов</li>
+        <li>публикация: dotnet run / systemd</li>
+      </ul>
+    </div>
+
+    <div class="card now">
+      <span class="tag">🔄 В РАБОТЕ · t24+t25</span>
+      <h2>Предпросмотр бота<br>в редакторе</h2>
+      <div class="who">Пользователь: <b>симулятор чата</b> — до MAX и без токена</div>
+      <ul>
+        <li>движок в памяти (Web Worker), ноль сети</li>
+        <li>чат-панель: текст + inline-кнопки</li>
+        <li>состояния движка — единственный источник правды (UI тупой)</li>
+        <li>тот же код, что исполняется в проде</li>
+      </ul>
+    </div>
+
+    <div class="card next">
+      <span class="tag">🎯 ЦЕЛЬ · t26</span>
+      <h2>«Опубликовать»<br>из редактора</h2>
+      <div class="who">Пользователь: <b>ноль терминала</b> — браузер ↔ localhost</div>
+      <ul>
+        <li>мастеров-хост на localhost (dotnet-хост, один бинарь)</li>
+        <li>кнопка «Опубликовать»: валидация → запись сценария → перезапуск бота</li>
+        <li>статус-панель: живой лог поллинга, последние апдейты</li>
+        <li>«Открыть/Сохранить» по клику, а не drag-drop</li>
+      </ul>
+    </div>
+
+    <div class="card next last">
+      <span class="tag">🔭 ОБЕЗЛИЧИВАТЕЛЬ</span>
+      <h2>Мастер «бот за 5 минут»</h2>
+      <div class="who">Пользователь: <b>мастер из 5 шагов</b>, JSON не видит вообще</div>
+      <ul>
+        <li>шаблоны: запись · магазин · поддержка</li>
+        <li>помощник с ИИ: «сделай бота для автосервиса» → черновик графа</li>
+        <li>токен вводится один раз в форму</li>
+        <li>конфиги остаются — но их редактирует морда, не человек</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="bridge">
+    <h2>⚖️ Ключевое архитектурное решение для t26: как браузер будет «публиковать» бота</h2>
+    <div class="cols">
+      <div>
+        <h3>1 · Локальный хост-процесс</h3>
+        <p>Покупаемый exe поднимает веб-морду и движок на localhost. Публикация = вызов хоста, тот перезапускает бота. Оффлайн-модель владения сохраняется: никакого облака.</p>
+      </div>
+      <div>
+        <h3>2 · Десктоп-обёртка</h3>
+        <p>Tauri-подобная упаковка того же SPA: «приложение как Word». Дороже в поддержке, красиво для нетехнических покупателей.</p>
+      </div>
+      <div>
+        <h3>3 · VPS-панель</h3>
+        <p>Тот же UI на сервере покупателя (мы его продаём с инструкцией). Для «аренды бота» — но это уже услуга, а не продукт.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="rule">
+    Правило продукта: <b>конфиги никуда не деваются — они становятся форматом сохранения</b>, как .docx в Word. Пользователь кликает, морда пишет файлы. Разработчику доступен тот же сценарий текстом — сила продукта именно в двойном дне: GUI для клиента, текст для git/диффов/автоматизации.
+  </div>
+
+  <div class="foot">v1.1 = редактор+превью (витрина «MAX-бот без кода») · v1.2 = публикация из браузера · вехи в трекере команды, гейты-ревью обязательны</div>
+</body>
+</html>
