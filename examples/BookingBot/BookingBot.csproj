@@ -23,6 +23,7 @@
   <ItemGroup>
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="appsettings.example.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="scenario.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -64,7 +64,13 @@ public sealed class FakeMaxBotApi : IMaxBotApi
 
         var buttons = Extract(body);
         Sent.Add(new SentMessage(request.TargetId, body.Text, buttons));
-        CurrentKeyboard = buttons;
+        // MAX semantics: a plain-text message does not wipe the keyboard of the earlier chat
+        // message — its buttons stay pressable (stale ones degrade to a toast).
+        if (buttons.Count > 0)
+        {
+            CurrentKeyboard = buttons;
+        }
+
         return new SendMessageResult { Message = new Message { Body = new MessageBody { Mid = (++_mid).ToString() } } };
     }
 
@@ -81,7 +87,7 @@ public sealed class FakeMaxBotApi : IMaxBotApi
     {
         var edited = answer.Message is null ? Array.Empty<ButtonInfo>() : Extract(answer.Message);
         Answers.Add(new CallbackAnswered(callbackId, answer.Notification, answer.Message?.Text, edited));
-        if (answer.Message is not null)
+        if (edited.Count > 0)
         {
             CurrentKeyboard = edited;
         }

@@ -101,7 +101,7 @@ public class StoreTests
     [Fact]
     public async Task Bookings_survive_a_new_store_instance_restart_simulation()
     {
-        await using var app = new TestApp();
+        await using var app = await TestApp.CreateAsync();
         var appointment = await app.BookAndConfirmAsync();
 
         // A brand-new store over the same connection sees the booking (like a process restart).
@@ -115,7 +115,7 @@ public class StoreTests
     [Fact]
     public async Task GetBusyRanges_excludes_the_named_booking_only()
     {
-        await using var app = new TestApp();
+        await using var app = await TestApp.CreateAsync();
         var mine = await app.SeedAsync(startUnix: TestApp.BaseNow.ToUnixTimeSeconds() + 3600);
         var theirs = await app.SeedAsync(startUnix: TestApp.BaseNow.ToUnixTimeSeconds() + 7200, customerUserId: TestApp.OtherUserId);
 
@@ -132,7 +132,7 @@ public class StoreTests
     [Fact]
     public async Task Cancelled_bookings_do_not_block_slots()
     {
-        await using var app = new TestApp();
+        await using var app = await TestApp.CreateAsync();
         await app.SeedAsync(status: AppointmentStatus.Cancelled, startUnix: TestApp.BaseNow.ToUnixTimeSeconds() + 3600);
 
         var busy = await app.Store.GetBusyRangesAsync("anna", TestApp.BaseNow.ToUnixTimeSeconds() - 60, TestApp.BaseNow.ToUnixTimeSeconds() + 86400);

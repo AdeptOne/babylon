@@ -5,23 +5,28 @@ using MaxBotKit.Examples.BookingBot;
 using MaxBotKit.Examples.BookingBot.Bot;
 using MaxBotKit.Examples.BookingBot.Configuration;
 using MaxBotKit.Examples.BookingBot.Data;
+using MaxBotKit.Scenarios;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 // ---------------------------------------------------------------------------
-// MaxBotKit vertical example: «Бот записи клиентов + напоминания».
+// MaxBotKit vertical example: «Бот записи клиентов + напоминания» — the no-code showcase.
 //
-// Demonstrates a sellable product built purely on the MaxBotKit kit:
-//   * service → master → date → slot → confirmation dialog (inline keyboards)
-//   * bookings persisted in SQLite via EF Core (Postgres switch documented in README)
-//   * administrator confirmation cards (admin approval over MAX itself)
-//   * automatic reminders N hours ahead (Hangfire recurring scan over the DB)
-//   * one-tap cancel / reschedule from «Мои записи»
+// The whole conversation (texts, buttons, transitions, reminders, even the admin-card copy)
+// lives in examples/BookingBot/scenario.json and is executed by MaxBotKit's ScenarioEngine.
+// C# only wires the pipeline and the business side:
+//   * scenario hot-reload source (FileScenarioSource) + engine + dispatcher  → the dialog
+//   * BookingDataProvider  → free dates/slots (SQLite + schedule)
+//   * BookingRecordSink    → SQLite appointment + admin approval card (record target «booking»)
+//   * AdminFlow            → «adm:» approval buttons outside the customer scenario
+//   * Hangfire every minute→ ScenarioEngine.ScanDueAsync: due reminders / capture timeouts
 //
-// Demo mode (default): with no Booking:AdminUserIds configured the admin cards are
-// sent to the customer, so one person can walk the whole flow.
+// Editing scenario.json changes the live bot within seconds — no rebuild, no restart (§9).
+// Demo mode (default): with no Booking:AdminUserIds the admin card goes to the customer.
+// NOTE: the Russian copy in this file is operator-facing CLI output (startup diagnostics and
+// the token how-to), not bot dialog text — user-visible strings live only in scenario.json.
 // ---------------------------------------------------------------------------
 
 var builder = Host.CreateApplicationBuilder(args);
@@ -29,7 +34,7 @@ var builder = Host.CreateApplicationBuilder(args);
 builder.Services.AddMaxBotKit(builder.Configuration);
 builder.Services.AddBookingBot(builder.Configuration);
 
-// Hangfire: in-memory storage for the demo; the timer only ticks, the DB is the truth.
+// Hangfire: in-memory storage for the demo; the timer only ticks, the engine journal is the truth.
 builder.Services.AddHangfire(cfg => cfg.UseMemoryStorage());
 builder.Services.AddHangfireServer();
 
@@ -46,19 +51,33 @@ catch (MaxBotConfigurationException ex)
     return 1;
 }
 
-// 2) Validate the vertical configuration before any side effect.
+// 2) Validate the vertical configuration and the scenario file before any side effect.
 BookingOptions booking;
 CatalogOptions catalog;
+ScenarioLoadOutcome scenario;
 try
 {
     booking = host.Services.GetRequiredService<IOptions<BookingOptions>>().Value;
     booking.Validate();
     catalog = host.Services.GetRequiredService<IOptions<CatalogOptions>>().Value;
     catalog.Validate();
+
+    var scenarioPath = BookingBotServiceCollectionExtensions.ResolveScenarioPath(host.Services);
+    scenario = ScenarioLoader.Load(await File.ReadAllBytesAsync(scenarioPath));
+    if (!scenario.Success)
+    {
+        Console.Error.WriteLine($"⚠️  scenario.json failed to load ({Path.GetFileName(scenarioPath)}):");
+        foreach (var diagnostic in scenario.Errors)
+        {
+            Console.Error.WriteLine($"    {diagnostic}");
+        }
+
+        return 1;
+    }
 }
 catch (Exception ex) when (ex is BookingConfigurationException or InvalidOperationException)
 {
-    Console.Error.WriteLine($"⚠️  Конфигурация записи некорректна: {ex.Message}");
+    Console.Error.WriteLine($"⚠️  Booking configuration is invalid: {ex.Message}");
     return 1;
 }
 
@@ -66,7 +85,7 @@ var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Bo
 
 if (booking.DemoMode && booking.AdminUserIds.Count == 0)
 {
-    logger.LogWarning("Демо-режим: Booking:AdminUserIds пуст — карточки подтверждения приходят клиенту, кнопки администратора доступны всем.");
+    logger.LogWarning("Demo mode: Booking:AdminUserIds is empty — admin cards go to the customer and admin buttons work for everyone.");
 }
 
 // 3) Create the SQLite schema (demo; use EF Core migrations for production).
@@ -76,38 +95,43 @@ try
 }
 catch (Exception ex)
 {
-    Console.Error.WriteLine($"⚠️  Не удалось создать базу «{booking.DatabasePath}»: {ex.Message}");
+    Console.Error.WriteLine($"⚠️  Could not create the database \"{booking.DatabasePath}\": {ex.Message}");
     return 1;
 }
 
-// 4) Attach the dialog flow to the kit router (polling starts with the host).
-host.Services.GetRequiredService<BookingFlow>().RegisterOn(host.Services.GetRequiredService<UpdateRouter>());
+// 4) Start the scenario source (watcher + poller over the scenario file) and wire the dispatcher.
+var scenarioSource = host.Services.GetRequiredService<FileScenarioSource>();
+await scenarioSource.StartAsync();
+host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(() => scenarioSource.Dispose());
+
+host.Services.GetRequiredService<BotDispatcher>().RegisterOn(host.Services.GetRequiredService<UpdateRouter>());
 
 try
 {
     // 5) Ping the API once so an obviously bad token or a broken trust store is reported immediately.
     var me = await host.Services.GetRequiredService<IMaxBotApi>().GetMeAsync();
-    Console.WriteLine($"💈 {booking.BusinessName}: бот @{me.Username} в сети.");
-    Console.WriteLine($"   Услуги: {string.Join(", ", catalog.Services.Select(s => s.Title))}.");
-    Console.WriteLine($"   Напоминания: за {booking.ReminderHoursBefore} ч (Hangfire, проверка каждую минуту).");
-    Console.WriteLine("   Ожидаю сообщения в MAX… Ctrl+C для остановки.");
+    Console.WriteLine($"💈 {booking.BusinessName}: bot @{me.Username} is online.");
+    Console.WriteLine($"   Dialog: scenario \"{scenario.Scenario!.Id}\" ({scenario.Scenario.Nodes.Count} nodes) — all copy from scenario.json, hot-reload active.");
+    Console.WriteLine($"   Services: {string.Join(", ", catalog.Services.Select(s => s.Title))}.");
+    Console.WriteLine("   Reminders and capture timeouts — driven by the scenario, scanned every minute (Hangfire).");
+    Console.WriteLine("   Waiting for messages in MAX… Ctrl+C to stop.");
     await host.RunAsync();
 }
 catch (MaxApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
 {
-    Console.Error.WriteLine("MAX отклонил токен бота (HTTP 401). Проверьте MaxBot:BotToken / MAX_BOT_TOKEN.");
+    Console.Error.WriteLine("MAX rejected the bot token (HTTP 401). Check MaxBot:BotToken / MAX_BOT_TOKEN.");
     return 1;
 }
 catch (MaxApiException ex)
 {
-    Console.Error.WriteLine($"MAX API недоступен: {ex.Message}");
+    Console.Error.WriteLine($"MAX API unavailable: {ex.Message}");
     if (ex.InnerException is System.Net.Http.HttpRequestException { } http &&
         http.InnerException is System.Security.Authentication.AuthenticationException)
     {
         Console.Error.WriteLine(
-            "Подсказка: platform-api2.max.ru подписан Российским доверенным корнем (Минцифры). " +
-            "Добавьте его в хранилище доверенных (/usr/local/share/ca-certificates + update-ca-certificates) " +
-            "или укажите бандл через SSL_CERT_FILE.");
+            "Hint: platform-api2.max.ru is signed by the Russian trusted root (Минцифры). " +
+            "Add it to the trust store (/usr/local/share/ca-certificates + update-ca-certificates) " +
+            "or point SSL_CERT_FILE at a bundle.");
     }
 
     return 1;
@@ -115,22 +139,23 @@ catch (MaxApiException ex)
 
 return 0;
 
+// Operator-facing CLI help (not bot dialog text).
 static void WriteHowToSetToken(string details)
 {
     Console.Error.WriteLine("""
         ─────────────────────────────────────────────────────────────
-        BookingBot: не задан токен бота — запускать нечего.
+        BookingBot: no bot token configured — nothing to run.
 
-        Как получить токен:
-          1. Откройте платформу «MAX для бизнеса» (https://business.max.ru/self).
-          2. Чат-боты → ваш бот → ⋮ → Настройки → скопируйте токен.
+        How to get a token:
+          1. Open the «MAX для бизнеса» platform (https://business.max.ru/self).
+          2. Чат-боты → your bot → ⋮ → Настройки → copy the token.
 
-        Как передать токен (любой вариант):
-          a) переменная окружения:  export MAX_BOT_TOKEN="<токен>"
-          b) env-переменная:        MaxBot__BotToken=<токен>
-          c) appsettings.json:      { "MaxBot": { "BotToken": "<токен>" } }
+        How to pass it (any one):
+          a) environment variable:  export MAX_BOT_TOKEN="<token>"
+          b) environment variable:  MaxBot__BotToken=<token>
+          c) appsettings.json:      { "MaxBot": { "BotToken": "<token>" } }
 
-        Подробности:
+        Details:
         """);
     Console.Error.WriteLine(details);
     Console.Error.WriteLine("─────────────────────────────────────────────────────────────");

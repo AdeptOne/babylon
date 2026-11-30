@@ -20,4 +20,11 @@
     <ProjectReference Include="..\..\src\MaxBotKit\MaxBotKit.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The shipping scenario, linked so tests drive the real showcase file. -->
+    <Content Include="..\..\examples\BookingBot\scenario.json" Link="scenario.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
 </Project>

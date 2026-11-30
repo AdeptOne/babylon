@@ -8,18 +8,19 @@ public sealed class BookingOptions
     /// <summary>Configuration section name.</summary>
     public const string SectionName = "Booking";
 
-    /// <summary>Display name of the business (shown in greetings and reminders).</summary>
-    public string BusinessName { get; set; } = "Барбершоп «Топор»";
+    /// <summary>Business display name for operator console output. Dialog copy uses the
+    /// <c>businessName</c> variable of <c>scenario.json</c> — the single source of user text.</summary>
+    public string BusinessName { get; set; } = "My Business";
 
-    /// <summary>Free-form "about us" text shown by /about.</summary>
-    public string About { get; set; } =
-        "Работаем ежедневно 9:00–20:00.\nАдрес: г. Москва, ул. Примерная, д. 1.\nЗапись — прямо в чате, напомним за 3 часа.";
+    /// <summary>Path of the scenario file (the whole dialog: texts, buttons, transitions).
+    /// Relative paths resolve next to the binary. This is the "no-code" knob of the showcase.</summary>
+    public string ScenarioPath { get; set; } = "scenario.json";
+
+    /// <summary>Directory for the scenario engine's durable journals (records, reminders, sessions).</summary>
+    public string ScenarioDataPath { get; set; } = "scenario-data";
 
     /// <summary>Windows/IANA time zone id the business operates in (slots are shown in local time).</summary>
     public string TimeZoneId { get; set; } = "Europe/Moscow";
-
-    /// <summary>How many hours before the appointment the reminder is sent.</summary>
-    public int ReminderHoursBefore { get; set; } = 3;
 
     /// <summary>Daily opening time ("HH:mm", local business time).</summary>
     public string OpenTime { get; set; } = "09:00";
@@ -97,11 +98,6 @@ public sealed class BookingOptions
             throw new BookingConfigurationException("Booking:SlotStepMinutes must be between 5 and 240.");
         }
 
-        if (ReminderHoursBefore is < 0 or > 72)
-        {
-            throw new BookingConfigurationException("Booking:ReminderHoursBefore must be between 0 and 72.");
-        }
-
         if (MinLeadMinutes is < 0 or > 24 * 60)
         {
             throw new BookingConfigurationException("Booking:MinLeadMinutes must be between 0 and 1440.");
@@ -121,8 +117,8 @@ public sealed class BookingOptions
         {
             throw new BookingConfigurationException(
                 $"Booking:Provider '{Provider}' is not enabled in this demo build. " +
-                "SQLite is wired out of the box; see docs/booking-bot.md «Production-заметки» for the one-line " +
-                "Postgres switch (add Npgsql.EntityFrameworkCore.PostgreSQL and handle Provider=\"npgsql\").");
+                "SQLite is wired out of the box; see docs/booking-bot.md for the one-line Postgres switch " +
+                "(add Npgsql.EntityFrameworkCore.PostgreSQL and handle Provider=\"npgsql\").");
         }
     }
 

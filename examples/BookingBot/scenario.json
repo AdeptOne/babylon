@@ -1,0 +1,230 @@
+{
+  "$schema": "https://maxbotkit.dev/schema/scenario-1.0.json",
+  "schemaVersion": 1,
+  "id": "booking-demo",
+  "name": "Запись на услугу (витрина BookingBot)",
+  "description": "Вся пользовательская лексика вертикали «запись» живёт здесь: тексты, кнопки, переходы, а также строки хоста (vars text.*). В C# нет ни одной реплики.",
+  "entry": "start",
+  "limits": { "maxSteps": 40, "maxHopsPerUpdate": 10, "sessionTtlMinutes": 120 },
+  "vars": {
+    "businessName": "Барбершоп «Топор»",
+
+    "text.staleButton": "Кнопка устарела — напишите /start 🙂",
+    "text.startHint": "Давайте так: выберите вариант кнопкой — так быстрее и точнее 🙂 (/start — меню)",
+    "text.reloading": "Бот временно обновляется, напишите /start позже.",
+    "text.tooLong": "Сценарий слишком длинный, начнём заново 🙏 /start",
+
+    "text.oops": "Что-то пошло не так 😔 Попробуйте ещё раз.",
+    "text.slotTaken": "Слот только что заняли 😔 Выберите другое время 👇",
+    "text.duplicate": "У вас уже есть запись на это время 😉",
+
+    "text.adminApproveButton": "✅ Подтвердить",
+    "text.adminDeclineButton": "⛔ Отклонить",
+    "text.serviceLine": "{emoji} {title} · {master}\n📅 {when}",
+    "text.adminCard": "🆕 Новая заявка — {businessName}\n\n{serviceLine}\n👤 {customerName}\n\nПодтвердить?",
+    "text.adminCardDemo": "\n\n🧪 Демо-режим: вы сейчас и клиент, и администратор — подтвердите заявку кнопкой.",
+    "text.onlyAdmin": "🔒 Эта кнопка только для администратора.",
+    "text.notFound": "Заявка не найдена.",
+    "text.handled": "Заявка уже обработана 😉",
+    "text.approvedCard": "✅ Подтверждено\n\n{serviceLine}\n👤 {customerName}",
+    "text.confirmedCustomer": "✅ Запись подтверждена!\n\n{serviceLine}\n\nДо встречи! 💈",
+    "text.declinedCard": "⛔ Отклонено\n\n{serviceLine}\n👤 {customerName}",
+    "text.declinedCustomer": "⛔ Не удалось подтвердить запись:\n\n{serviceLine}\n\nВыберите другое время — /start"
+  },
+  "nodes": [
+    { "id": "start", "type": "start", "next": "greet" },
+
+    { "id": "greet", "type": "message",
+      "text": "💈 {{businessName}} — онлайн-запись\n\nВыберите услугу, мастера и время — администратор подтвердит запись, а мы напомним о визите.",
+      "next": "main-menu" },
+
+    { "id": "main-menu", "type": "menu", "text": "С чего начнём? 👇",
+      "rows": [
+        [ { "text": "🗓 Записаться", "goto": "choose-service" } ],
+        [ { "text": "ℹ️ О нас", "goto": "about" }, { "text": "❓ Помощь", "goto": "help" } ],
+        [ { "text": "✖️ Выйти", "goto": "bye" } ]
+      ] },
+
+    { "id": "about", "type": "message",
+      "text": "💈 {{businessName}}\n\nРаботаем ежедневно 9:00–20:00.\nАдрес: г. Москва, ул. Примерная, д. 1.\nЗапись — прямо в чате MAX, напомним о визите заранее.",
+      "next": "main-menu" },
+
+    { "id": "help", "type": "message",
+      "text": "Запись и подтверждение — кнопками прямо в чате.\n/start — меню и новая запись.\nО визите напомним автоматически ⏰",
+      "next": "main-menu" },
+
+    { "id": "choose-service", "type": "menu", "text": "Что выбираем? 👇",
+      "rows": [
+        [ { "text": "✂️ Стрижка — 1 500 ₽", "goto": "masters-haircut",
+            "save": { "var": "serviceId", "value": "haircut" } } ],
+        [ { "text": "🪒 Борода — 900 ₽", "goto": "masters-beard",
+            "save": { "var": "serviceId", "value": "beard" } } ],
+        [ { "text": "💈 Стрижка + борода — 2 100 ₽", "goto": "masters-complex",
+            "save": { "var": "serviceId", "value": "complex" } } ],
+        [ { "text": "✖️ Отмена", "goto": "bye" } ]
+      ] },
+
+    { "id": "masters-haircut", "type": "menu", "text": "✂️ Стрижка — кого из мастеров?",
+      "rows": [
+        [ { "text": "👤 Анна", "goto": "date-haircut-anna", "save": { "var": "masterId", "value": "anna" } } ],
+        [ { "text": "👤 Павел", "goto": "date-haircut-pavel", "save": { "var": "masterId", "value": "pavel" } } ],
+        [ { "text": "⬅️ Назад", "goto": "choose-service" } ]
+      ] },
+
+    { "id": "masters-beard", "type": "menu", "text": "🪒 Борода — кого из мастеров?",
+      "rows": [
+        [ { "text": "👤 Павел", "goto": "date-beard-pavel", "save": { "var": "masterId", "value": "pavel" } } ],
+        [ { "text": "⬅️ Назад", "goto": "choose-service" } ]
+      ] },
+
+    { "id": "masters-complex", "type": "menu", "text": "💈 Стрижка + борода — кого из мастеров?",
+      "rows": [
+        [ { "text": "👤 Анна", "goto": "date-complex-anna", "save": { "var": "masterId", "value": "anna" } } ],
+        [ { "text": "👤 Павел", "goto": "date-complex-pavel", "save": { "var": "masterId", "value": "pavel" } } ],
+        [ { "text": "⬅️ Назад", "goto": "choose-service" } ]
+      ] },
+
+    { "id": "date-haircut-anna", "type": "menu", "text": "✂️ Стрижка · 👤 Анна — когда удобно? 👇",
+      "source": { "provider": "booking", "action": "dates", "args": { "service": "haircut", "master": "anna" } },
+      "onSelect": "slot-haircut-anna", "onEmpty": "noslots-dates",
+      "rowsTail": [ [ { "text": "⬅️ Назад", "goto": "masters-haircut" }, { "text": "✖️ Отмена", "goto": "bye" } ] ] },
+
+    { "id": "date-haircut-pavel", "type": "menu", "text": "✂️ Стрижка · 👤 Павел — когда удобно? 👇",
+      "source": { "provider": "booking", "action": "dates", "args": { "service": "haircut", "master": "pavel" } },
+      "onSelect": "slot-haircut-pavel", "onEmpty": "noslots-dates",
+      "rowsTail": [ [ { "text": "⬅️ Назад", "goto": "masters-haircut" }, { "text": "✖️ Отмена", "goto": "bye" } ] ] },
+
+    { "id": "date-beard-pavel", "type": "menu", "text": "🪒 Борода · 👤 Павел — когда удобно? 👇",
+      "source": { "provider": "booking", "action": "dates", "args": { "service": "beard", "master": "pavel" } },
+      "onSelect": "slot-beard-pavel", "onEmpty": "noslots-dates",
+      "rowsTail": [ [ { "text": "⬅️ Назад", "goto": "masters-beard" }, { "text": "✖️ Отмена", "goto": "bye" } ] ] },
+
+    { "id": "date-complex-anna", "type": "menu", "text": "💈 Стрижка + борода · 👤 Анна — когда удобно? 👇",
+      "source": { "provider": "booking", "action": "dates", "args": { "service": "complex", "master": "anna" } },
+      "onSelect": "slot-complex-anna", "onEmpty": "noslots-dates",
+      "rowsTail": [ [ { "text": "⬅️ Назад", "goto": "masters-complex" }, { "text": "✖️ Отмена", "goto": "bye" } ] ] },
+
+    { "id": "date-complex-pavel", "type": "menu", "text": "💈 Стрижка + борода · 👤 Павел — когда удобно? 👇",
+      "source": { "provider": "booking", "action": "dates", "args": { "service": "complex", "master": "pavel" } },
+      "onSelect": "slot-complex-pavel", "onEmpty": "noslots-dates",
+      "rowsTail": [ [ { "text": "⬅️ Назад", "goto": "masters-complex" }, { "text": "✖️ Отмена", "goto": "bye" } ] ] },
+
+    { "id": "slot-haircut-anna", "type": "menu", "text": "✂️ Стрижка · 👤 Анна\n📅 {{date}} — свободные окна 👇",
+      "source": { "provider": "booking", "action": "slots", "args": { "service": "haircut", "master": "anna", "date": "{{date}}" } },
+      "onSelect": "confirm-haircut-anna", "onEmpty": "noslots-day-haircut-anna",
+      "rowsTail": [ [ { "text": "⬅️ Другой день", "goto": "date-haircut-anna" }, { "text": "✖️ Отмена", "goto": "bye" } ] ] },
+
+    { "id": "slot-haircut-pavel", "type": "menu", "text": "✂️ Стрижка · 👤 Павел\n📅 {{date}} — свободные окна 👇",
+      "source": { "provider": "booking", "action": "slots", "args": { "service": "haircut", "master": "pavel", "date": "{{date}}" } },
+      "onSelect": "confirm-haircut-pavel", "onEmpty": "noslots-day-haircut-pavel",
+      "rowsTail": [ [ { "text": "⬅️ Другой день", "goto": "date-haircut-pavel" }, { "text": "✖️ Отмена", "goto": "bye" } ] ] },
+
+    { "id": "slot-beard-pavel", "type": "menu", "text": "🪒 Борода · 👤 Павел\n📅 {{date}} — свободные окна 👇",
+      "source": { "provider": "booking", "action": "slots", "args": { "service": "beard", "master": "pavel", "date": "{{date}}" } },
+      "onSelect": "confirm-beard-pavel", "onEmpty": "noslots-day-beard-pavel",
+      "rowsTail": [ [ { "text": "⬅️ Другой день", "goto": "date-beard-pavel" }, { "text": "✖️ Отмена", "goto": "bye" } ] ] },
+
+    { "id": "slot-complex-anna", "type": "menu", "text": "💈 Стрижка + борода · 👤 Анна\n📅 {{date}} — свободные окна 👇",
+      "source": { "provider": "booking", "action": "slots", "args": { "service": "complex", "master": "anna", "date": "{{date}}" } },
+      "onSelect": "confirm-complex-anna", "onEmpty": "noslots-day-complex-anna",
+      "rowsTail": [ [ { "text": "⬅️ Другой день", "goto": "date-complex-anna" }, { "text": "✖️ Отмена", "goto": "bye" } ] ] },
+
+    { "id": "slot-complex-pavel", "type": "menu", "text": "💈 Стрижка + борода · 👤 Павел\n📅 {{date}} — свободные окна 👇",
+      "source": { "provider": "booking", "action": "slots", "args": { "service": "complex", "master": "pavel", "date": "{{date}}" } },
+      "onSelect": "confirm-complex-pavel", "onEmpty": "noslots-day-complex-pavel",
+      "rowsTail": [ [ { "text": "⬅️ Другой день", "goto": "date-complex-pavel" }, { "text": "✖️ Отмена", "goto": "bye" } ] ] },
+
+    { "id": "noslots-day-haircut-anna", "type": "message",
+      "text": "В этот день свободных окон нет 🙏 Выберите другой:", "next": "date-haircut-anna" },
+    { "id": "noslots-day-haircut-pavel", "type": "message",
+      "text": "В этот день свободных окон нет 🙏 Выберите другой:", "next": "date-haircut-pavel" },
+    { "id": "noslots-day-beard-pavel", "type": "message",
+      "text": "В этот день свободных окон нет 🙏 Выберите другой:", "next": "date-beard-pavel" },
+    { "id": "noslots-day-complex-anna", "type": "message",
+      "text": "В этот день свободных окон нет 🙏 Выберите другой:", "next": "date-complex-anna" },
+    { "id": "noslots-day-complex-pavel", "type": "message",
+      "text": "В этот день свободных окон нет 🙏 Выберите другой:", "next": "date-complex-pavel" },
+
+    { "id": "noslots-dates", "type": "message",
+      "text": "В ближайшие дни свободных окон нет 🙏 Выберите другую услугу или время:", "next": "choose-service" },
+
+    { "id": "confirm-haircut-anna", "type": "menu",
+      "text": "💈 {{businessName}} — проверьте запись\n\n✂️ Стрижка (45 мин · 1 500 ₽)\n👤 Мастер: Анна\n📅 {{date}} в {{time}}\n\nВсё верно?",
+      "rows": [
+        [ { "text": "✅ Подтвердить запись", "goto": "ask-name" } ],
+        [ { "text": "⬅️ Другое время", "goto": "slot-haircut-anna" } ]
+      ] },
+
+    { "id": "confirm-haircut-pavel", "type": "menu",
+      "text": "💈 {{businessName}} — проверьте запись\n\n✂️ Стрижка (45 мин · 1 500 ₽)\n👤 Мастер: Павел\n📅 {{date}} в {{time}}\n\nВсё верно?",
+      "rows": [
+        [ { "text": "✅ Подтвердить запись", "goto": "ask-name" } ],
+        [ { "text": "⬅️ Другое время", "goto": "slot-haircut-pavel" } ]
+      ] },
+
+    { "id": "confirm-beard-pavel", "type": "menu",
+      "text": "💈 {{businessName}} — проверьте запись\n\n🪒 Борода (30 мин · 900 ₽)\n👤 Мастер: Павел\n📅 {{date}} в {{time}}\n\nВсё верно?",
+      "rows": [
+        [ { "text": "✅ Подтвердить запись", "goto": "ask-name" } ],
+        [ { "text": "⬅️ Другое время", "goto": "slot-beard-pavel" } ]
+      ] },
+
+    { "id": "confirm-complex-anna", "type": "menu",
+      "text": "💈 {{businessName}} — проверьте запись\n\n💈 Стрижка + борода (75 мин · 2 100 ₽)\n👤 Мастер: Анна\n📅 {{date}} в {{time}}\n\nВсё верно?",
+      "rows": [
+        [ { "text": "✅ Подтвердить запись", "goto": "ask-name" } ],
+        [ { "text": "⬅️ Другое время", "goto": "slot-complex-anna" } ]
+      ] },
+
+    { "id": "confirm-complex-pavel", "type": "menu",
+      "text": "💈 {{businessName}} — проверьте запись\n\n💈 Стрижка + борода (75 мин · 2 100 ₽)\n👤 Мастер: Павел\n📅 {{date}} в {{time}}\n\nВсё верно?",
+      "rows": [
+        [ { "text": "✅ Подтвердить запись", "goto": "ask-name" } ],
+        [ { "text": "⬅️ Другое время", "goto": "slot-complex-pavel" } ]
+      ] },
+
+    { "id": "ask-name", "type": "question",
+      "text": "Как вас зовут?",
+      "saveTo": "customerName",
+      "validate": { "type": "text", "minLength": 2, "maxLength": 60, "pattern": "^[^0-9]+$" },
+      "retryText": "Напишите имя без цифр (2–60 символов) 🙂",
+      "maxRetries": 2,
+      "onFail": "give-up",
+      "next": "ask-phone" },
+
+    { "id": "ask-phone", "type": "capture", "kind": "contact",
+      "text": "Нужен телефон — на него придёт напоминание. Нажмите кнопку, MAX подставит номер из профиля.",
+      "buttonText": "📱 Поделиться телефоном",
+      "saveTo": { "phone": "phone" },
+      "next": "save-booking",
+      "timeoutMinutes": 10,
+      "onTimeout": "give-up" },
+
+    { "id": "save-booking", "type": "record", "target": "booking",
+      "fields": {
+        "serviceId": "{{serviceId}}",
+        "masterId": "{{masterId}}",
+        "startUnix": "{{slotUnix}}",
+        "customerName": "{{customerName}}",
+        "customerUserId": "{{sys.user.id}}",
+        "phone": "{{phone}}",
+        "remindOffsetHours": 3
+      },
+      "saveAs": "recordId",
+      "next": "remind-visit" },
+
+    { "id": "remind-visit", "type": "reminder",
+      "at": { "var": "recordId.remindAtUnix" },
+      "text": "⏰ Сегодня ждём вас в {{businessName}} в {{time}}. До встречи! 💈",
+      "then": null,
+      "next": "wait-admin" },
+
+    { "id": "wait-admin", "type": "end",
+      "text": "⏳ Заявка отправлена! Администратор подтвердит запись — следите за чатом." },
+
+    { "id": "give-up", "type": "end",
+      "text": "Не получилось записать 🙏 Напишите /start, когда будете готовы." },
+
+    { "id": "bye", "type": "end", "text": "До встречи! 👋" }
+  ]
+}

@@ -1,20 +1,21 @@
 using MaxBotKit;
-using MaxBotKit.Dialogs;
 using MaxBotKit.Examples.BookingBot.Bot;
 using MaxBotKit.Examples.BookingBot.Configuration;
 using MaxBotKit.Examples.BookingBot.Data;
-using MaxBotKit.Examples.BookingBot.Scheduling;
 using MaxBotKit.Protocol;
+using MaxBotKit.Scenarios;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace MaxBotKit.Examples.BookingBot.Tests;
 
 /// <summary>
-/// Full in-memory test harness: a real EF Core store over an open in-memory SQLite connection,
-/// the real flow/router/state machine, fake MAX API and a settable clock.
+/// Full in-memory harness of the no-code showcase: a real EF Core store over an open in-memory
+/// SQLite connection, the REAL <see cref="ScenarioEngine"/> running the shipping
+/// <c>scenario.json</c> (copied to a temp directory so hot-reload tests can edit it), the host
+/// business side (data provider, record sink, admin flow, dispatcher), a fake MAX API and a
+/// settable clock. No dialog copy appears in this file — assertions reference scenario texts.
 /// </summary>
 public sealed class TestApp : IAsyncDisposable
 {
@@ -31,9 +32,15 @@ public sealed class TestApp : IAsyncDisposable
     public static readonly DateTimeOffset BaseNow = new(2026, 3, 4, 6, 0, 0, TimeSpan.Zero);
 
     private readonly SqliteConnection _connection;
+    private readonly string _tempRoot;
 
-    public TestApp(Action<BookingOptions>? tweakBooking = null, DateTimeOffset? now = null)
+    private TestApp(Action<BookingOptions>? tweakBooking, DateTimeOffset? now, string? dataDir)
     {
+        _tempRoot = Path.Combine(Path.GetTempPath(), "bookingbot-tests-" + Guid.NewGuid().ToString("N"));
+        ScenarioDir = Path.Combine(_tempRoot, "scenario");
+        Directory.CreateDirectory(ScenarioDir);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "scenario.json"), ScenarioFilePath);
+
         _connection = new SqliteConnection("Data Source=:memory:");
         _connection.Open();
 
@@ -42,15 +49,16 @@ public sealed class TestApp : IAsyncDisposable
 
         Booking = new BookingOptions
         {
-            BusinessName = "Тест-барбершоп",
+            BusinessName = "Test barbershop",
             TimeZoneId = "UTC",
             OpenTime = "09:00",
             CloseTime = "18:00",
             SlotStepMinutes = 60,
             MinLeadMinutes = 30,
-            ReminderHoursBefore = 3,
             MaxDaysAhead = 14,
             DemoMode = true,
+            ScenarioPath = ScenarioFilePath,
+            ScenarioDataPath = dataDir ?? Path.Combine(_tempRoot, "data"),
         };
         tweakBooking?.Invoke(Booking);
 
@@ -65,27 +73,60 @@ public sealed class TestApp : IAsyncDisposable
             {
                 new ServiceDefinition { Id = "haircut", Title = "Стрижка", Emoji = "✂️", PriceRub = 1500, DurationMinutes = 45, MasterIds = { "anna", "pavel" } },
                 new ServiceDefinition { Id = "beard", Title = "Борода", Emoji = "🪒", PriceRub = 900, DurationMinutes = 30, MasterIds = { "pavel" } },
+                new ServiceDefinition { Id = "complex", Title = "Стрижка + борода", Emoji = "💈", PriceRub = 2100, DurationMinutes = 75, MasterIds = { "anna", "pavel" } },
             },
         };
 
         Clock = new MutableTimeProvider(now ?? BaseNow);
         Api = new FakeMaxBotApi();
-        Dialogs = new DialogStateMachine();
-        Flow = new BookingFlow(Api, Store, Dialogs, Booking, Catalog, Clock, NullLogger<BookingFlow>.Instance);
-        Reminders = new ReminderService(Api, Store, Booking, Catalog, Clock, NullLogger<ReminderService>.Instance);
+        Strings = new ScenarioStrings(ScenarioFilePath);
+        Source = new FileScenarioSource(new[] { ScenarioDir });
+
+        Engine = new ScenarioEngine(
+            Source,
+            Api,
+            new ScenarioEngineOptions
+            {
+                TimeProvider = Clock,
+                DataDirectory = Booking.ScenarioDataPath,
+                MenuProviders = [new BookingMenuProvider(new BookingDataProvider(Store, Catalog, Booking, Clock))],
+                RecordSinks = [new BookingRecordSink(Api, Store, Catalog, Booking, Strings, Clock)],
+                StaleButtonToast = Strings.Get("text.staleButton"),
+                StartHintText = Strings.Get("text.startHint"),
+                ReloadingText = Strings.Get("text.reloading"),
+                TooLongText = Strings.Get("text.tooLong"),
+            });
+
+        Admin = new AdminFlow(Api, Store, Booking, Catalog, Strings);
+        Dispatcher = new BotDispatcher(Engine, Admin, Api, Strings);
         Router = new UpdateRouter();
-        Flow.RegisterOn(Router);
+        Dispatcher.RegisterOn(Router);
+    }
+
+    /// <summary>Builds the harness and starts the hot-reload source (watcher + poller).</summary>
+    public static async Task<TestApp> CreateAsync(
+        Action<BookingOptions>? tweakBooking = null,
+        DateTimeOffset? now = null,
+        string? dataDir = null)
+    {
+        var app = new TestApp(tweakBooking, now, dataDir);
+        await app.Source.StartAsync();
+        return app;
     }
 
     public FakeMaxBotApi Api { get; }
 
     public EfBookingStore Store { get; }
 
-    public BookingFlow Flow { get; }
+    public ScenarioEngine Engine { get; }
 
-    public ReminderService Reminders { get; }
+    public FileScenarioSource Source { get; }
 
-    public DialogStateMachine Dialogs { get; }
+    public ScenarioStrings Strings { get; }
+
+    public AdminFlow Admin { get; }
+
+    public BotDispatcher Dispatcher { get; }
 
     public UpdateRouter Router { get; }
 
@@ -95,53 +136,75 @@ public sealed class TestApp : IAsyncDisposable
 
     public CatalogOptions Catalog { get; }
 
+    /// <summary>Temp directory holding the editable copy of scenario.json (hot-reload playground).</summary>
+    public string ScenarioDir { get; }
+
+    public string ScenarioFilePath => Path.Combine(ScenarioDir, "scenario.json");
+
+    /// <summary>Durable engine journals (records/reminders/sessions); shared across "restarts" in tests.</summary>
+    public string DataDir => Booking.ScenarioDataPath;
+
     // ─── driving the bot ─────────────────────────────────────────────────────────────
 
     public Task SendTextAsync(long userId, string text) =>
         Router.RouteAsync(TextUpdate(userId, text), CancellationToken.None, throwOnHandlerError: true);
 
+    public Task SendContactAsync(long userId, string phone) =>
+        Router.RouteAsync(ContactUpdate(userId, phone), CancellationToken.None, throwOnHandlerError: true);
+
     /// <summary>Simulates a button press using one of the payloads the user currently sees.</summary>
-    public Task PressAsync(string payload, long actorUserId = CustomerId, string firstName = "Иван", string lastName = "Петров") =>
-        Router.RouteAsync(CallbackUpdate(payload, actorUserId, firstName, lastName), CancellationToken.None, throwOnHandlerError: true);
+    public Task PressAsync(string payload, long actorUserId = CustomerId) =>
+        Router.RouteAsync(CallbackUpdate(payload, actorUserId), CancellationToken.None, throwOnHandlerError: true);
 
-    public Task PressCurrentAsync(string payloadPrefix, long actorUserId = CustomerId) =>
-        PressAsync(Api.PayloadStartingWith(payloadPrefix), actorUserId);
+    /// <summary>
+    /// Presses the visible button whose label equals (preferred) or contains <paramref name="fragment"/>.
+    /// Labels are the exact strings of scenario.json — tests never invent bot copy.
+    /// </summary>
+    public async Task PressLabelAsync(string fragment, long actorUserId = CustomerId)
+    {
+        var keyboard = Api.CurrentKeyboard;
+        var button = keyboard.FirstOrDefault(b => b.Label == fragment)
+            ?? keyboard.FirstOrDefault(b => b.Label.Contains(fragment, StringComparison.Ordinal))
+            ?? throw new Xunit.Sdk.XunitException(
+                $"No visible button matches \"{fragment}\". Current keyboard: [{string.Join(" | ", keyboard.Select(b => b.Label))}]");
+        await PressAsync(button.Payload, actorUserId);
+    }
 
-    /// <summary>Walks service → master → date → slot → confirm and returns the created booking (pending review).</summary>
+    /// <summary>The one-minute Hangfire tick, wired straight to the engine.</summary>
+    public Task ScanDueAsync() => Engine.ScanDueAsync();
+
+    /// <summary>Walks the scenario chat (start → service → master → date → slot → confirm → name → phone)
+    /// and returns the created appointment (pending review).</summary>
     public async Task<Appointment> BookThroughFlowAsync(
         long userId = CustomerId,
-        string serviceId = "haircut",
-        string masterId = "anna",
-        string dateIso = "2026-03-05",
-        string slotLabel = "10:00")
+        string serviceLabel = "✂️ Стрижка —",
+        string masterLabel = "👤 Анна",
+        string dateFragment = "05.03",
+        string slotLabel = "🕒 10:00",
+        string customerName = "Иван Петров")
     {
-        await SendTextAsync(userId, "/book");
-        await PressAsync($"svc:{serviceId}", userId);
-        await PressAsync($"mst:{serviceId}:{masterId}", userId);
-        await PressCurrentAsync($"d:{dateIso}", userId);
-
-        var slotPayload = Api.ButtonsStartingWith("s:")
-            .First(b => b.Label == slotLabel)
-            .Payload;
-        await PressAsync(slotPayload, userId);
-
-        var confirmPayload = Api.PayloadStartingWith("ok:");
-        await PressAsync(confirmPayload, userId);
+        await SendTextAsync(userId, "/start");
+        await PressLabelAsync("🗓 Записаться", userId);
+        await PressLabelAsync(serviceLabel, userId);
+        await PressLabelAsync(masterLabel, userId);
+        await PressLabelAsync(dateFragment, userId);
+        await PressLabelAsync(slotLabel, userId);
+        await PressLabelAsync("✅ Подтвердить запись", userId);
+        await SendTextAsync(userId, customerName);
+        await SendContactAsync(userId, "+79991234567");
 
         var active = await Store.ListActiveForCustomerAsync(userId, Clock.GetUtcNow().ToUnixTimeSeconds());
-        return Assert.Single(active, a => a.ServiceId == serviceId && a.CustomerUserId == userId);
+        return Assert.Single(active, a => a.CustomerUserId == userId);
     }
 
     /// <summary>Books and admin-confirms (demo mode: the customer presses the admin card).</summary>
     public async Task<Appointment> BookAndConfirmAsync(
         long userId = CustomerId,
-        string serviceId = "haircut",
-        string masterId = "anna",
-        string dateIso = "2026-03-05",
-        string slotLabel = "10:00",
+        string dateFragment = "05.03",
+        string slotLabel = "🕒 10:00",
         long adminActor = CustomerId)
     {
-        var appointment = await BookThroughFlowAsync(userId, serviceId, masterId, dateIso, slotLabel);
+        var appointment = await BookThroughFlowAsync(userId, dateFragment: dateFragment, slotLabel: slotLabel);
         await PressAsync($"adm:ok:{appointment.Id}", adminActor);
         var reloaded = await Store.FindAsync(appointment.Id);
         Assert.NotNull(reloaded);
@@ -160,7 +223,7 @@ public sealed class TestApp : IAsyncDisposable
         var appointment = new Appointment
         {
             CustomerUserId = customerUserId,
-            CustomerName = "Сеансовый",
+            CustomerName = "Session User",
             ServiceId = serviceId,
             MasterId = masterId,
             StartUnix = startUnix ?? Clock.GetUtcNow().ToUnixTimeSeconds() + (5 * 3600),
@@ -173,6 +236,8 @@ public sealed class TestApp : IAsyncDisposable
         return appointment;
     }
 
+    // ─── MAX update fixtures (realistic DM shapes) ─────────────────────────────────
+
     public static MessageCreatedUpdate TextUpdate(long userId, string text) => new()
     {
         UpdateType = UpdateType.MessageCreated,
@@ -182,7 +247,33 @@ public sealed class TestApp : IAsyncDisposable
         {
             Sender = new User { UserId = userId, FirstName = "Тест" },
             Recipient = new Recipient { ChatId = DialogId, ChatType = ChatType.Dialog, UserId = BotId },
+            Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
             Body = new MessageBody { Mid = Guid.NewGuid().ToString("N"), Text = text },
+        },
+    };
+
+    public static MessageCreatedUpdate ContactUpdate(long userId, string phone) => new()
+    {
+        UpdateType = UpdateType.MessageCreated,
+        Message = new Message
+        {
+            Sender = new User { UserId = userId, FirstName = "Тест" },
+            Recipient = new Recipient { ChatId = DialogId, ChatType = ChatType.Dialog, UserId = BotId },
+            Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            Body = new MessageBody
+            {
+                Mid = Guid.NewGuid().ToString("N"),
+                Attachments = new[]
+                {
+                    new Attachment
+                    {
+                        Type = "contact",
+                        RawPayload = System.Text.Json.JsonDocument
+                            .Parse($$"""{ "type": "contact", "payload": { "max_info": { "phone": "{{phone}}" } } }""")
+                            .RootElement.Clone(),
+                    },
+                },
+            },
         },
     };
 
@@ -197,18 +288,37 @@ public sealed class TestApp : IAsyncDisposable
     public Task StartBotAsync(long userId = CustomerId) =>
         Router.RouteAsync(StartUpdate(userId), CancellationToken.None, throwOnHandlerError: true);
 
-    public static MessageCallbackUpdate CallbackUpdate(string payload, long userId, string firstName, string lastName) => new()
+    public static MessageCallbackUpdate CallbackUpdate(string payload, long userId) => new()
     {
         UpdateType = UpdateType.MessageCallback,
         Callback = new Callback
         {
             CallbackId = "cb-" + Guid.NewGuid().ToString("N"),
             Payload = payload,
-            User = new User { UserId = userId, FirstName = firstName, LastName = lastName },
+            User = new User { UserId = userId, FirstName = "Иван", LastName = "Петров" },
         },
     };
 
-    public async ValueTask DisposeAsync() => await _connection.DisposeAsync();
+    /// <summary>Applies an edit to the live scenario file and forces the source to re-read it.</summary>
+    public void EditScenario(Func<string, string> edit)
+    {
+        File.WriteAllText(ScenarioFilePath, edit(File.ReadAllText(ScenarioFilePath)));
+        Source.Refresh();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Source.Dispose();
+        await _connection.DisposeAsync();
+        try
+        {
+            Directory.Delete(_tempRoot, recursive: true);
+        }
+        catch (IOException)
+        {
+            // Best effort: temp litter is acceptable, locked SQLite journals are not a test failure.
+        }
+    }
 
     private sealed class SingleConnectionDbContextFactory(SqliteConnection connection) : IDbContextFactory<BookingDbContext>
     {

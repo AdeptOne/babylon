@@ -116,9 +116,6 @@ public sealed class ServiceDefinition
 
     /// <summary>Ids of masters who can perform this service.</summary>
     public List<string> MasterIds { get; set; } = new();
-
-    /// <summary>One-line display form, e.g. "✂️ Стрижка · 45 мин · 1 500 ₽".</summary>
-    public string DisplayLine => $"{Emoji} {Title} · {DurationMinutes} мин · {PriceRub:### ##0} ₽";
 }
 
 /// <summary>A master (employee) customers can pick.</summary>
