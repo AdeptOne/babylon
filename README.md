@@ -12,6 +12,7 @@ examples/EchoBot/              — консольный echo-бот (~120 стр
 examples/BookingBot/           — вертикаль «запись клиентов + напоминания» (барбершоп/автосервис/студия/репетитор)
 tests/BookingBot.Tests/        — 41 тест вертикали (фейковый IMaxBotApi + in-memory SQLite + тестовый Hangfire)
 templates/MaxBotKit.Templates/ — dotnet new шаблон maxbot-bot (упаковывается в MaxBotKit.Templates.nupkg)
+certs/                         — готовый CA-бандл: корень Минцифры для TLS в РФ (см. ниже)
 packages/                      — собранные nupkg (MaxBotKit, MaxBotKit.Templates)
 release/                       — релизный архив MaxBotKit-X.Y.Z.zip (продаваемый комплект)
 docs/api-tour.md               — API-тур библиотеки с рабочими примерами
@@ -77,13 +78,15 @@ await host.RunAsync(); // long polling стартует сам, с ретрая�
     "LongPolling": { "TimeoutSeconds": 30, "Limit": 100 },
     "Retry":   { "MaxAttempts": 4 },
     "Throttle": { "MinSendInterval": "00:00:00.510" },
-    "CaCertificates": { "Path": "/etc/ssl/certs/russian-trusted-root-ca.pem" }
+    "CaCertificates": { "Path": "certs/russian-trusted-root-ca.pem" }
   }
 }
 ```
 
 `CaCertificates` — опциональный бандл CA-корней для TLS, см. раздел
-[«TLS в РФ: корень Минцифры»](#tls-в-рф-корень-минцифры).
+[«TLS в РФ: корень Минцифры»](#tls-в-рф-корень-минцифры). Путь относительный —
+от каталога запуска процесса; комплект идёт с готовым бандлом
+`certs/russian-trusted-root-ca.pem`.
 
 ## Шаблон `dotnet new maxbot-bot`
 
@@ -177,40 +180,49 @@ callback'и, state machine, ошибки, тестирование) —
 цепочку сертификата сервера **против бандла без обращения к системному хранилищу**;
 без секции поведение не меняется.
 
+**В комплекте уже есть готовый бандл** — `certs/russian-trusted-root-ca.pem`:
+публичный корневой сертификат ЦС **«Russian Trusted Root CA»** (ЦОД Минцифры,
+RSA, валиден 2022–2032). Это открытый корень без закрытого ключа
+(распространяется так же, как Mozilla CA bundle); SHA256-отпечаток:
+`D2:6D:2D:02:31:B7:C3:9F:92:CC:73:85:12:BA:54:10:35:19:E4:40:5D:68:B5:BD:70:3E:97:88:CA:8E:CF:31`.
+Файл криптографически сверен с живой цепью `platform-api2.max.ru`
+(`openssl verify` → OK). Путь в конфиге — относительный от каталога запуска
+процесса, поэтому запуск из корня комплекта работает «как есть»:
+
 ```json
 {
   "MaxBot": {
     "BotToken": "…",
     "CaCertificates": {
-      "Path": "/etc/ssl/certs/russian-trusted-root-ca.pem"
+      "Path": "certs/russian-trusted-root-ca.pem"
     }
   }
 }
 ```
 
-Несколько бандлов (например, корень + промежуточные):
+Несколько бандлов (например, корень + дополнительные промежуточные):
 
 ```json
 {
   "MaxBot": {
     "CaCertificates": {
       "Path": [
-        "/etc/ssl/certs/russian-trusted-root-ca.pem",
-        "/etc/ssl/certs/extra-intermediate.pem"
+        "certs/russian-trusted-root-ca.pem",
+        "certs/extra-intermediate.pem"
       ]
     }
   }
 }
 ```
 
-В бандл положите **корень** «Russian Trusted Root CA» (PEM) и, если MAX не
-отправляет полную цепь, **промежуточные** сертификаты. Цепь можно снять с
-сервера:
+В бандле — сам **корень**; если MAX перестанет отправлять полную цепь,
+допишите в массив **промежуточные** сертификаты. Цепь и актуальность корня
+можно проверить самостоятельно:
 
 ```bash
 openssl s_client -connect platform-api2.max.ru:443 -showcerts </dev/null 2>/dev/null \
   | sed -n '/BEGIN CERTIFICATE/,/END CERTIFICATE/p' > maxchain.pem
-# затем допишите в файл корень «Russian Trusted Root CA» (PEM)
+openssl verify -CAfile certs/russian-trusted-root-ca.pem -untrusted maxchain.pem maxchain.pem
 ```
 
 Отсутствие файла или нечитаемый бандл роняют старт сразу —

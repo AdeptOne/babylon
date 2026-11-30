@@ -55,13 +55,17 @@ git tag vX.Y.Z
 | `examples/BookingBot/` | Вертикаль «запись клиентов + напоминания» (EF Core SQLite + Hangfire) |
 | `tests/MaxBotKit.Tests/` | 64 офлайн-теста ядра (мок HTTP, openssl-PKI для CA-тестов) |
 | `tests/BookingBot.Tests/` | 41 офлайн-тест вертикали (fake IMaxBotApi + in-memory SQLite) |
+| `certs/russian-trusted-root-ca.pem` | Публичный корень ЦС «Russian Trusted Root CA» (ЦОД Минцифры, RSA, 2022–2032) — TLS в РФ из коробки: SHA256 `D2:6D:2D:02:31:B7:C3:9F:92:CC:73:85:12:BA:54:10:35:19:E4:40:5D:68:B5:BD:70:3E:97:88:CA:8E:CF:31`, сверен с живой цепью platform-api2.max.ru |
 | `docs/api-tour.md` | API-тур библиотеки с рабочими примерами |
 | `docs/booking-bot.md` | Документация вертикали: демо-скрипт, настройки, production-заметки |
 
-**Не входит в архив** (сознательно): `docs/market-research.md` (внутренняя
-аналитика), `.agent-teams/`, dev-кэши `.nuget-packages/`, `.nuget-http-cache/`,
-machine-specific корневой `nuget.config`, `appsettings.Local.json` (и так
-gitignored), любые токены (в примерах `BotToken: ""`).
+**Не входит в архив** (сознательно): `ops/` (внутренний операционный
+инструментарий: healthcheck, релизный чек-лист, рабочая копия CA-бандла),
+`docs/market-research.md` (внутренняя аналитика), `docs/support-base.md`
+(внутренняя база ответов), `.agent-teams/`, dev-кэши `.nuget-packages/`,
+`.nuget-http-cache/`, machine-specific корневой `nuget.config`,
+`appsettings.Local.json` (и так gitignored), любые токены
+(в примерах `BotToken: ""`).
 
 Объём: ~250–400 КБ zip.
 
