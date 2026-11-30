@@ -1,0 +1,12 @@
+bin/
+obj/
+*.user
+.vs/
+.idea/
+[Dd]ebug/
+[Rr]elease/
+artifacts/
+TestResults/
+# Local secrets — never commit real bot tokens
+appsettings.Local.json
+**/appsettings.Development.json

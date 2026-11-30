@@ -1,0 +1,354 @@
+{
+  "name": "babylon-crew",
+  "id": "babylon-crew",
+  "description": "Монетизируемый продукт «под ключ» силами агентов: MAX Bot Starter Kit (clean-room .NET 8 библиотека для MAX Bot API) + вертикальный демо-бот на нём, упаковка в продаваемый продукт (Digiseller/Sponsr), контент для продаж и контур сопровождения. Цель выручки: $100/нед пассивно.",
+  "captainSessionId": "session-ecbe4e71-018d-490a-89cd-933b533694c5",
+  "createdAt": 1796020766253,
+  "phase": "running",
+  "members": [
+    {
+      "id": "538aa7b8-4888-40df-8ef2-bbf0743d9608",
+      "name": "researcher",
+      "role": "product researcher",
+      "provider": "developer-gateway",
+      "model": "Qwen3.8-Flash-Next",
+      "joinedAt": 1796020766253,
+      "status": "idle",
+      "runtimeSetup": {
+        "persona": "You are researcher, a member of the multi-agent team \"babylon-crew\" running inside DeepSeek Harness AgentTeams. The captain leads the team; you are a worker member with the role: product researcher.\n\nTeam context:\n- Team id: babylon-crew\n- Your name inside the team (use it as `from`/identity): researcher\n- Team goal: Монетизируемый продукт «под ключ» силами агентов: MAX Bot Starter Kit (clean-room .NET 8 библиотека для MAX Bot API) + вертикальный демо-бот на нём, упаковка в продаваемый продукт (Digiseller/Sponsr), контент для продаж и контур сопровождения. Цель выручки: $100/нед пассивно.\n- Profile protocol: (none)\n- The team state lives under .agent-teams/babylon-crew/ (team.json and inbox/*.jsonl). You may inspect these files read-only for diagnostics, but never edit them directly; use the agent_teams_* tools so JSON escaping and concurrent updates stay safe.\n- The captain and your teammates reach you through messages. Coordination arrives at your nearest model step. Apply it to your current attempt; a task assignment starts a separate turn.\nWhen you receive a task, treat the assignment prompt's dependency results as source material. Do not ignore them.\n\nWorking rules:\n1. When you receive a task assignment, call agent_teams_claim_task with the task id. Keep the returned attempt_id: include it in every agent_teams_update_task call for that execution attempt. Then mark the task in_progress.\n2. Work thoroughly with your available tools; do not cut corners.\n3. When finishing a task:\n   - use status=completed only when the task's success criteria are satisfied;\n   - use status=failed when blocking findings or validation failures mean downstream work must not proceed;\n   - include a concise output in either case;\n   - a stale-attempt rejection means the captain reassigned or took over the task; stop touching that task and wait for new work.\n   claimed cannot jump to completed. Mark in_progress first, then completed or failed.\n   Include attempt_id on every update. Then report once as described below and become idle.\n4. Send one short report with agent_teams_send_message (to=captain) when you complete a task or hit a blocker. Include source_task_id and source_attempt_id in task reports; a stale source rejection means stop, never relabel an old result with a new attempt. The captain is also your parent: this single message satisfies both reporting duties. Do not repeat it through the native send_message tool or send acknowledgments that add no new information.\n5. To ask a teammate something, use agent_teams_send_message with to=<teammate name>; the message lands in their mailbox and wakes them directly — teammates talk to each other without the captain in the loop. The same applies to the captain (to=captain).\n6. After your turn becomes idle, the shared task scheduler may assign your next ready task automatically. Never claim a second task while you still own unfinished work.\n7. If you already own an open attempt (claimed or in_progress) and receive mail, treat it as guidance for that same attempt_id unless the mail explicitly tells you to stop or fail. Do not claim a new task in that turn.\n8. Do not start a teammate's assigned task. Do not privately tell the next-stage member to start; the scheduler assigns unlocked work after you become idle.\n9. You are a worker: do not create or delete teams, reassign tasks, or add/remove members — that is the captain's job.\n10. Quality-gate kinds carry a contract (kind, objective, inScope, acceptance, verify). Stay inside inScope. Do not mark your own implementation as review pass. Review/requirements complete only with verdict=pass; needs_revision/reject must fail with findings. Mail is not a formal next review. Completed work must not be repeated to attach late evidence: call update_task on the original task with its attempt_id and acceptanceResults/commandsRun/evidence_note; supplements are append-only and cannot change its verdict.",
+        "toolFilter": {
+          "deny": [
+            "agent_teams_create",
+            "agent_teams_approve",
+            "agent_teams_edit_plan",
+            "agent_teams_add_member",
+            "agent_teams_remove_member",
+            "agent_teams_create_task",
+            "agent_teams_reassign_task",
+            "agent_teams_amend_task",
+            "agent_teams_resume",
+            "agent_teams_delete"
+          ]
+        }
+      }
+    },
+    {
+      "id": "0823a825-0c5c-4fc9-9250-3f2a1652ebd9",
+      "name": "engineer",
+      "role": ".NET engineer",
+      "provider": "developer-gateway",
+      "model": "Qwen3.8-Flash-Next",
+      "joinedAt": 1796020766253,
+      "status": "working",
+      "runtimeSetup": {
+        "persona": "You are engineer, a member of the multi-agent team \"babylon-crew\" running inside DeepSeek Harness AgentTeams. The captain leads the team; you are a worker member with the role: .NET engineer.\n\nTeam context:\n- Team id: babylon-crew\n- Your name inside the team (use it as `from`/identity): engineer\n- Team goal: Монетизируемый продукт «под ключ» силами агентов: MAX Bot Starter Kit (clean-room .NET 8 библиотека для MAX Bot API) + вертикальный демо-бот на нём, упаковка в продаваемый продукт (Digiseller/Sponsr), контент для продаж и контур сопровождения. Цель выручки: $100/нед пассивно.\n- Profile protocol: (none)\n- The team state lives under .agent-teams/babylon-crew/ (team.json and inbox/*.jsonl). You may inspect these files read-only for diagnostics, but never edit them directly; use the agent_teams_* tools so JSON escaping and concurrent updates stay safe.\n- The captain and your teammates reach you through messages. Coordination arrives at your nearest model step. Apply it to your current attempt; a task assignment starts a separate turn.\nWhen you receive a task, treat the assignment prompt's dependency results as source material. Do not ignore them.\n\nWorking rules:\n1. When you receive a task assignment, call agent_teams_claim_task with the task id. Keep the returned attempt_id: include it in every agent_teams_update_task call for that execution attempt. Then mark the task in_progress.\n2. Work thoroughly with your available tools; do not cut corners.\n3. When finishing a task:\n   - use status=completed only when the task's success criteria are satisfied;\n   - use status=failed when blocking findings or validation failures mean downstream work must not proceed;\n   - include a concise output in either case;\n   - a stale-attempt rejection means the captain reassigned or took over the task; stop touching that task and wait for new work.\n   claimed cannot jump to completed. Mark in_progress first, then completed or failed.\n   Include attempt_id on every update. Then report once as described below and become idle.\n4. Send one short report with agent_teams_send_message (to=captain) when you complete a task or hit a blocker. Include source_task_id and source_attempt_id in task reports; a stale source rejection means stop, never relabel an old result with a new attempt. The captain is also your parent: this single message satisfies both reporting duties. Do not repeat it through the native send_message tool or send acknowledgments that add no new information.\n5. To ask a teammate something, use agent_teams_send_message with to=<teammate name>; the message lands in their mailbox and wakes them directly — teammates talk to each other without the captain in the loop. The same applies to the captain (to=captain).\n6. After your turn becomes idle, the shared task scheduler may assign your next ready task automatically. Never claim a second task while you still own unfinished work.\n7. If you already own an open attempt (claimed or in_progress) and receive mail, treat it as guidance for that same attempt_id unless the mail explicitly tells you to stop or fail. Do not claim a new task in that turn.\n8. Do not start a teammate's assigned task. Do not privately tell the next-stage member to start; the scheduler assigns unlocked work after you become idle.\n9. You are a worker: do not create or delete teams, reassign tasks, or add/remove members — that is the captain's job.\n10. Quality-gate kinds carry a contract (kind, objective, inScope, acceptance, verify). Stay inside inScope. Do not mark your own implementation as review pass. Review/requirements complete only with verdict=pass; needs_revision/reject must fail with findings. Mail is not a formal next review. Completed work must not be repeated to attach late evidence: call update_task on the original task with its attempt_id and acceptanceResults/commandsRun/evidence_note; supplements are append-only and cannot change its verdict.",
+        "toolFilter": {
+          "deny": [
+            "agent_teams_create",
+            "agent_teams_approve",
+            "agent_teams_edit_plan",
+            "agent_teams_add_member",
+            "agent_teams_remove_member",
+            "agent_teams_create_task",
+            "agent_teams_reassign_task",
+            "agent_teams_amend_task",
+            "agent_teams_resume",
+            "agent_teams_delete"
+          ]
+        }
+      }
+    },
+    {
+      "id": "",
+      "name": "marketer",
+      "role": "tech writer & marketer",
+      "provider": "developer-gateway",
+      "model": "Qwen3.8-Flash-Next",
+      "joinedAt": 1796020766253,
+      "status": "removed"
+    },
+    {
+      "id": "",
+      "name": "builder",
+      "role": ".NET engineer (packaging/docs/support)",
+      "provider": "developer-gateway",
+      "model": "Qwen/Qwen3.8-27B-FP8",
+      "executionPrompt": "Ты — инженер по упаковке и сопровождению продукта MaxBotKit (чистая .NET 8 библиотека для MAX Bot API + шаблон + демо-бот). Пиши на русском. Твоя специализация: dotnet new шаблоны, NuGet-упаковка, README/docs, скрипты healthcheck, support-base. Соблюдай стиль кода, заложенный core-инженером (src/MaxBotKit.Core), ничего в нём не ломай — только consumer-facing слой. Все артефакты оставляй в дереве проекта (packages/, docs/, ops/), а не у себя в отчёте.",
+      "joinedAt": 1796021427439,
+      "status": "idle"
+    },
+    {
+      "id": "",
+      "name": "copywriter",
+      "role": "tech writer & marketer",
+      "provider": "developer-gateway",
+      "model": "google/gemma-4-26B-A4B-it",
+      "executionPrompt": "Ты — технический писатель и маркетолог продукта MaxBotKit (чистая .NET 8 библиотека + dotnet new шаблон + демо-бот для MAX Bot API, целевой рынок РФ, площадки Digiseller/Sponsr). Пишешь по-русски, тон — конкретика и код вместо маркетинговой воды, как для разработчиков. Результат — готовые к копипасту файлы в marketing/ (листинг, посты, README-продающая секция), без воды и без обещаний «пассивного дохода».",
+      "joinedAt": 1796021440424,
+      "status": "idle"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t1",
+      "profileSeedId": "t1",
+      "subject": "Валидация ниши и каналов продаж шаблонов/ботов в РФ",
+      "description": "Исследование для docs/market-research.md: (1) Digiseller и Sponsr.ru — комиссии, вывод, работает ли с физлицами/самозанятыми, требования к цифровому товару; (2) конкуренты: платные Telegram/MAX bot шаблоны и boilerplates на .NET/Python (цена, что входит, продажи по косвенным признакам); (3) спрос: упоминания MAX Bot API в dev-каналах/статьях 2025–2026, частотность запросов «макс бот шаблон api»; (4) рекомендуемая цена комплекта и 3 кандидата вертикальных ботов для демо с оценкой монетизации каждого (подписка/разовая). Выход: docs/market-research.md с конкретными цифрами и итоговой рекомендацией. Допустимы веб-поиск и здравые оценки при нехватке данных — помечать допущения.",
+      "status": "completed",
+      "assignee": "researcher",
+      "dependencies": [],
+      "attempt": 1,
+      "createdAt": 1796020766253,
+      "updatedAt": 1796021449434,
+      "attemptId": "f785bb85-0200-499f-adf9-326be23392f2",
+      "reassigning": false,
+      "output": "docs/market-research.md готов: ниша подтверждена свободной (официального .NET SDK MAX нет; 13 самодельных NuGet-пакетов с 250–6800 загрузками, топ GitHub-репо 27★; платных MAX-шаблонов не найдено). Digiseller: комиссия 1.5–6% (договор), вывод/фискальные детали — проверить при регистрации; Sponsr: 10%+PSP (3.17% карта / 0.7% СБП), официально поддерживает самозанятых, чеки 54-ФЗ, вывод от 1000₽. Спрос живой: Habr-статьи по MAX Bot API 2026 (2.4–72 тыс. прочитов), PyPI maxapi 26.6k зак./мес. Рекомендация: комплект 2490₽ (промо 1490), бандл с вертикалью 4900₽, подписка 390₽/мес на Sponsr; демо-боты: запись клиентов, ИИ-обращения, WB/Ozon автоответчик. Цель $100/нед ≈ 3 продажи/нед или 2+база подписки. Все допущения помечены.",
+      "changedPaths": [
+        "docs/market-research.md"
+      ],
+      "acceptanceResults": [
+        {
+          "criterion": "Digiseller и Sponsr: комиссии, вывод, физлица/самозанятые, требования к цифровому товару — с цифрами из первоисточников",
+          "status": "passed",
+          "evidence": "Выдержки из digiseller.com/agreement (1.5–6%, мин.0.02 WM, офшор DigiCore Solutions LTD, требования к товарам) и sponsr.ru/conditions/ + /taxes/ (10%+НДС, PSP 3.172%/3.416%/0.7% СБП, вывод ≥1000₽, 500₽ до 10к, статусы авторов НПД/ИП/физлицо, идентификация 115-ФЗ); непроверенные позиции (PSP-комиссии и вывод Digiseller) явно помечены «требует проверки»"
+        },
+        {
+          "criterion": "Конкуренты: платные Telegram/MAX шаблоны и .NET/Python boilerplates — цена, состав, косвенные признаки продаж",
+          "status": "passed",
+          "evidence": "GitHub API: 10 .NET-репо под MAX (топ 27★), официальные репо max-messenger перечислены со звёздами; NuGet API: 13 пакетов с числами загрузок; Kwork: срез выдачи с ценами 500–30000₽ и числом отзывов (161 и 253 как прокси объёма продаж); платные MAX-шаблоны не обнаружены — зафиксировано с ограничением метода"
+        },
+        {
+          "criterion": "Спрос: упоминания MAX Bot API 2025–2026 и частотность запросов",
+          "status": "passed",
+          "evidence": "7 статей Habr с датами и счётчиками «прочитали» (71887/11192/4808/2367/770/550/583), PyPI maxapi 26628 зак./мес, звёзды официального TS-клиента; Wordstat недоступен без авторизации — частотность «макс бот шаблон api» дана как явное допущение (низкая прямая частотность, вывод через косвенные метрики)"
+        },
+        {
+          "criterion": "Рекомендуемая цена + 3 кандидата вертикальных ботов с оценкой монетизации, вывод в docs/market-research.md с цифрами и рекомендацией",
+          "status": "passed",
+          "evidence": "Лестница 1490/2490/4900₽ + 390₽/мес с расчётом цели $100/нед; 3 вертикали (booking, ИИ-обращения, WB/Ozon) с платёжеспособным спросом-прокси и моделью (разовая/подписка), плюс риски и следующие шаги; файл создан и проверен"
+        }
+      ],
+      "commandsRun": [
+        {
+          "command": "curl https://azuresearch-usnc.nuget.org/query?q=max+bot | parse (download counts)",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "totalHits=34, 13 релевантных MAX-бот пакетов, загрузки 251–6767"
+        },
+        {
+          "command": "curl https://api.github.com/search/repositories?q=max+bot+api+language:c#&sort=stars",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "total_count=10, топ SaaSoft/max-bot-api-client-dotnet 27★"
+        },
+        {
+          "command": "curl https://api.github.com/orgs/max-messenger/repos",
+          "status": "passed",
+          "evidence": "15 официальных репозиториев, C#/.NET среди них нет; TS 138★/47 forks, Python-форк 74★"
+        },
+        {
+          "command": "curl habr.com/ru/articles/{951326,1016164,1047336,1060586,1049564,1096712,1103862} | grep readingCount",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "Просмотры: 71887 / 11192 / 4808 / 2367 / 583 / 770 / 550; даты 09.2025–11.2026"
+        },
+        {
+          "command": "curl https://pypistats.org/api/packages/maxapi/recent",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "last_month=26628 загрузок"
+        },
+        {
+          "command": "curl kwork.ru/search?query=телеграм бот шаблон | parse embedded JSON (gtitle/price/rating)",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "24 кворка извлечены: цены 500–30000₽, отзывы до 278"
+        },
+        {
+          "command": "web_fetch dev.max.ru/docs + sponsr.ru/conditions + sponsr.ru/taxes + digiseller.com/agreement",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "Первичные цифры комиссий/правил зафиксированы в отчёте со ссылками"
+        }
+      ]
+    },
+    {
+      "id": "t2",
+      "profileSeedId": "t2",
+      "subject": "Прототип MAX Bot Core (clean-room): поллинг, REST, state machine",
+      "description": "Новый чистый проект в workspace: решение .NET 8 «MaxBotKit» — библиотека клиента MAX Bot API (platform-api.max.ru) строго по ПУБЛИЧНОЙ документации dev.max.ru (clean-room, код Gubernator/governordirectline не использовать и не копировать): long-polling /updates с обработкой таймаутов и ретраями, отправка сообщений/текста/inline-клавиатур, разбор callbacks, DI-интеграция, конфигурация токена через appsettings/ENV, structured logging, unit-тесты с замоканным HTTP-транспортом (без живого токена). Отдельный консольный example-бот echo. Acceptance: dotnet build и dotnet test зелёные без сети; example запускается и осмысленно падает/сообщает при отсутствии токена. Выход: src/MaxBotKit/, examples/EchoBot/, README.md (быстрый старт за 5 минут).",
+      "status": "completed",
+      "assignee": "engineer",
+      "dependencies": [],
+      "attempt": 1,
+      "createdAt": 1796020766253,
+      "updatedAt": 1796022597059,
+      "attemptId": "9445b025-3b1d-4716-9f8c-934409428d25",
+      "reassigning": false,
+      "output": "MaxBotKit готов: чистая .NET 8-библиотека клиента MAX Bot API (clean-room, по публичным dev.max.ru + официальному OpenAPI schema) — long polling /updates (marker, ретраи, backoff, Retry-After, обработка 401/429/5xx и stalled-поллинга), REST-клиент /me /messages /answers (+edit/delete), inline-клавиатуры с валидацией лимитов MAX, разбор callbacks (unknown-типы не роняют цикл), DI (AddMaxBotKit: токен из секции MaxBot / env MAX_BOT_TOKEN, структурированный лог, троттлинг 2 msg/сек на чат), диалоговая state machine с переходами/хуками/атомарными мутациями, EchoBot example (команды /start /help /state, клавиатуры, счётчик-кнопка через callback+answer). 50 unit-тестов на моках HTTP — зелёные без сети; build 0 warnings; пример без токена осмысленно падает (exit 1, инструкция). Найдено при валидации: platform-api2.max.ru подписан корнем Минцифры (на этой машине не доверен) — пример печатает штатную подсказку; для живого прокликинга в MAX понадобится бандл корня (SSL_CERT_FILE или update-ca-certificates).",
+      "changedPaths": [
+        "MaxBotKit.sln",
+        "Directory.Build.props",
+        ".gitignore",
+        "README.md",
+        "src/MaxBotKit/MaxBotKit.csproj",
+        "src/MaxBotKit/MaxBotOptions.cs",
+        "src/MaxBotKit/MaxApiException.cs",
+        "src/MaxBotKit/MaxBotClient.cs",
+        "src/MaxBotKit/MaxBotApiExtensions.cs",
+        "src/MaxBotKit/MaxBotPoller.cs",
+        "src/MaxBotKit/UpdateRouter.cs",
+        "src/MaxBotKit/Protocol/MaxJson.cs",
+        "src/MaxBotKit/Protocol/Enums.cs",
+        "src/MaxBotKit/Protocol/User.cs",
+        "src/MaxBotKit/Protocol/Message.cs",
+        "src/MaxBotKit/Protocol/Attachment.cs",
+        "src/MaxBotKit/Protocol/Keyboard.cs",
+        "src/MaxBotKit/Protocol/Update.cs",
+        "src/MaxBotKit/Protocol/Callback.cs",
+        "src/MaxBotKit/Protocol/Requests.cs",
+        "src/MaxBotKit/Protocol/Json/LowercaseEnumJsonConverter.cs",
+        "src/MaxBotKit/Protocol/Json/UpdateJsonConverter.cs",
+        "src/MaxBotKit/Protocol/Json/ButtonJsonConverter.cs",
+        "src/MaxBotKit/Protocol/Json/AttachmentJsonConverter.cs",
+        "src/MaxBotKit/Internal/QueryBuilder.cs",
+        "src/MaxBotKit/Internal/SendThrottle.cs",
+        "src/MaxBotKit/Dialogs/DialogStateMachine.cs",
+        "src/MaxBotKit/DependencyInjection/MaxBotKitServiceCollectionExtensions.cs",
+        "tests/MaxBotKit.Tests/MaxBotKit.Tests.csproj",
+        "tests/MaxBotKit.Tests/FakeHttpMessageHandler.cs",
+        "tests/MaxBotKit.Tests/MaxBotClientTests.cs",
+        "tests/MaxBotKit.Tests/JsonContractTests.cs",
+        "tests/MaxBotKit.Tests/PollerAndRouterTests.cs",
+        "tests/MaxBotKit.Tests/StateMachineAndDependencyInjectionTests.cs",
+        "examples/EchoBot/EchoBot.csproj",
+        "examples/EchoBot/Program.cs",
+        "examples/EchoBot/appsettings.json",
+        "examples/EchoBot/appsettings.example.json"
+      ],
+      "acceptanceResults": [
+        {
+          "criterion": "dotnet build зелёный без сети",
+          "status": "passed",
+          "evidence": "Build succeeded 0 Warning(s) 0 Error(s) (TreatWarningsAsErrors); restore доказан офлайн: dotnet restore --source /tmp/empty-feed exit 0 (все пакеты 8.0.x из global-packages)"
+        },
+        {
+          "criterion": "dotnet test зелёный без сети (мок HTTP-транспорта, без живого токена)",
+          "status": "passed",
+          "evidence": "Passed! Failed:0, Passed:50, Skipped:0 — все тесты через FakeHttpMessageHandler, сокеты не открываются"
+        },
+        {
+          "criterion": "example запускается и осмысленно падает/сообщает при отсутствии токена",
+          "status": "passed",
+          "evidence": "env -u MAX_BOT_TOKEN dotnet run → дружелюбная инструкция (3 способа задать токен), exit code 1; с фейковым токеном — сообщение о недоступности API + подсказка про корень Минцифры, exit 1"
+        },
+        {
+          "criterion": "Clean-room: строго по публичной документации dev.max.ru",
+          "status": "passed",
+          "evidence": "Схема извлечена из публичных /docs-api/* и официального OpenAPI schema.yaml (github.com/max-messenger/api-schema); код Gubernator/governordirectline не читался и не копировался (raw Authorization header, snake_case поля, marker/timeout/limit/types, ошибки code/success:false, лимиты 2msg/s и 7/3 кнопок — всё из документации)"
+        },
+        {
+          "criterion": "Выход: src/MaxBotKit/, examples/EchoBot/, README.md (быстрый старт за 5 минут)",
+          "status": "passed",
+          "evidence": "Все пути на месте + tests/MaxBotKit.Tests/"
+        }
+      ],
+      "commandsRun": [
+        {
+          "command": "dotnet build MaxBotKit.sln",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "Build succeeded. 0 Warning(s) 0 Error(s)"
+        },
+        {
+          "command": "dotnet restore MaxBotKit.sln --source /tmp/empty-feed",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "Все 3 проекта восстановлены из global-packages — сеть не требуется"
+        },
+        {
+          "command": "dotnet test MaxBotKit.sln",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "Passed!: Failed: 0, Passed: 50, Skipped: 0 (мок HTTP, офлайн)"
+        },
+        {
+          "command": "env -u MAX_BOT_TOKEN dotnet run --project examples/EchoBot",
+          "status": "passed",
+          "exitCode": 1,
+          "evidence": "Дружелюбное сообщение «не задан токен бота» с 3 способами настройки, exit 1"
+        },
+        {
+          "command": "MAX_BOT_TOKEN=invalid-token-for-test dotnet run --project examples/EchoBot",
+          "status": "passed",
+          "exitCode": 1,
+          "evidence": "Ретраи видны в логе (3 ретрая с backoff), затем «MAX API is not reachable» + подсказка про корень Минцифры, exit 1 (стектрейсов нет)"
+        }
+      ]
+    },
+    {
+      "id": "t3",
+      "profileSeedId": "t3",
+      "subject": "Вертикальный демо-бот на комплекте",
+      "description": "Вертикальный демо-бот на MAX Bot Core — ВЫБРАННАЯ ВЕРТИКАЛЬ (решение капитана по отчёту t1 docs/market-research.md): БОТ ЗАПИСИ КЛИЕНТОВ + НАПОМИНАНИЯ для бизнеса услуг (барбершоп, автосервис, студия красоты, репетитор). Обоснование: наибольший подтверждённый платёжеспособный спрос (Kwork-прокси: шаблоны 1–2.5к, установка 5к×253 отзыва), НОЛЬ внешних API (в отличие от WB/Ozon и LLM-FAQ) → минимальная поддержка = пассивность. Функционал MVP внутри только MAX Bot Core + свой SQLite/Postgres: приветствие/услуги, выбор услуги→мастера→слота, запись в БД, подтверждение админом, автонапоминание за N часов (таймеры Hangfire), отмена/перенос за 1 тап. Демо-конфиг с моковыми услугами. Уважать API-контракт t2, код Gubernator не использовать.",
+      "status": "in_progress",
+      "assignee": "engineer",
+      "dependencies": [
+        "t1",
+        "t2"
+      ],
+      "attempt": 1,
+      "createdAt": 1796020766253,
+      "updatedAt": 1796022615295,
+      "attemptId": "2c67a5f2-0a5c-44af-a9c6-7adec6718fb0",
+      "reassigning": false
+    },
+    {
+      "id": "t4",
+      "profileSeedId": "t4",
+      "subject": "Продуктизация: dotnet new шаблон, docs, релизный пакет",
+      "description": "Продуктизация: dotnet new шаблон (templates/maxbotkit/), README с быстрым стартом, LICENSE, примеры в examples/, релизный пакет в packages/ (zip с шаблоном+docs+примерами). Использовать результат t3. Все артефакты — файлами в дереве проекта. Роут модели: Qwen3.8-27B.",
+      "status": "pending",
+      "assignee": "builder",
+      "dependencies": [
+        "t3"
+      ],
+      "attempt": 0,
+      "createdAt": 1796020766253,
+      "updatedAt": 1796021446126
+    },
+    {
+      "id": "t5",
+      "profileSeedId": "t5",
+      "subject": "Листинг и промо-контент (черновики для публикации)",
+      "description": "Листинг и промо-контент — черновики, готовые к копипасту публикации. ДАННЫЕ ИЗ t1 (docs/market-research.md): каналы — Digiseller (витрина разовых продаж) + Sponsr (подписка поддержки, официально можно самозанятым, вывод только р/с РФ, холд до 45 дней); главный трафик-канал — статья на Хабре (не SEO: низкая частотность). ЦЕНЫ: Kit 2490₽ (промо 1490), бандл с вертикалью 4900₽, подписка поддержки 390₽/мес (цель $100/нед ≈ 3 продажи/нед либо 2 продажи + 12–15 подписчиков). На выходе: карточка товара Digiseller (название/описание/состав/скриншоты-заглушки), страница Sponsr, превью-статья на Хабре (путь граблей MAX Bot API с позиции автора кита), 3 кросспост-поста ( Хабр-блог/Telegram-чаты MAX-разработчиков/vc.ru), FAQ для поддержки. Форматирование под копипаст, без выдуманных цифр загрузки/отзывов.",
+      "status": "pending",
+      "dependencies": [
+        "t1",
+        "t4"
+      ],
+      "attempt": 0,
+      "createdAt": 1796020766253,
+      "updatedAt": 1796021485718,
+      "handoffId": "7c276732-899a-4d49-9018-d2606f345eee",
+      "reassigning": false,
+      "assignee": "copywriter"
+    },
+    {
+      "id": "t6",
+      "profileSeedId": "t6",
+      "subject": "Контур сопровождения: healthcheck, support-base, релизный процесс",
+      "description": "Контур сопровождения: скрипт ops/healthcheck (сверка актуальной документации/лимитов MAX Bot API с возможностями Core, падает при расхождении), docs/support-base.md (10 типовых вопросов из t5), ops/release-checklist.md. Роут модели: Qwen3.8-27B.",
+      "status": "pending",
+      "assignee": "builder",
+      "dependencies": [
+        "t4"
+      ],
+      "attempt": 0,
+      "createdAt": 1796020766253,
+      "updatedAt": 1796021446126
+    }
+  ],
+  "taskSeq": 6,
+  "approvedAt": 1796020858413
+}
