@@ -245,3 +245,42 @@ describe("preview engine: бюджеты и ошибки загрузки", () =
     expect(() => makeEngine(bad)).toThrow(/E111|E112/);
   });
 });
+
+describe("t29: condition op=\"in\" матчится с value-массивом (док §7.5 == движок == golden)", () => {
+  const condJson = (v: string) => JSON.stringify({
+    schemaVersion: 1, id: "cin", entry: "start", vars: { v },
+    nodes: [
+      { id: "start", type: "start", next: "c" },
+      { id: "c", type: "condition", text: "",
+        branches: [{ when: { var: "v", op: "in", value: ["a", "b", 2, true] }, goto: "hit" }],
+        else: "els" },
+      { id: "hit", type: "end", text: "HIT" },
+      { id: "els", type: "end", text: "ELSE" },
+    ],
+  });
+
+  it("массив [a,b,2,true] матчит строку/число/булев строковое представление, c — нет", () => {
+    for (const [v, branch] of [["b", "HIT"], ["c", "ELSE"], ["2", "HIT"], ["true", "HIT"]] as const) {
+      const { events, engine } = collect();
+      engine(condJson(v)).start();
+      expect(botTexts(events).at(-1), `v=${v}`).toBe(branch);
+    }
+  });
+
+  it("скалярный in = оборонительный eq (C#-валидатор отвергает E132; в TS-валидаторе правила пока нет)", () => {
+    const json = JSON.stringify({
+      schemaVersion: 1, id: "cineq", entry: "start", vars: { v: "x" },
+      nodes: [
+        { id: "start", type: "start", next: "c" },
+        { id: "c", type: "condition", text: "",
+          branches: [{ when: { var: "v", op: "in", value: "x" }, goto: "hit" }],
+          else: "els" },
+        { id: "hit", type: "end", text: "HIT" },
+        { id: "els", type: "end", text: "ELSE" },
+      ],
+    });
+    const { events, engine } = collect();
+    engine(json).start();
+    expect(botTexts(events).at(-1)).toBe("HIT");
+  });
+});

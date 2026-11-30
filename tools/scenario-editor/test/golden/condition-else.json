@@ -1,7 +1,7 @@
 {
   "traceFormat": "maxbotkit-golden-trace/1",
   "title": "condition-else",
-  "note": "condition: первое совпадение выигрывает, else обязателен; нечисловой gt считается несовпадением и отдаёт управление следующей ветке/else; exists/notExists проверяются по непустоте; переменная сессии приоритетнее vars сценария. КВИРК ДВИЖКА (найден этой трассой): op=\"in\" с массивом в value никогда не матчится — expected вычисляется из when[\"value\"] только для string/number/bool (ScenarioEngine.cs:1045-1052), для массива получается null, и guard `if (actual is null || expected is null) return false` (ScenarioEngine.cs:1054-1057) выходит раньше, чем доходит до case \"in\" (ScenarioEngine.cs:1069-1072). Док §7.5 обещает `in` (value — массив), т.е. док и зеркало расходятся с движком: трасса фиксирует ПОВЕДЕНИЕ ДВИЖКА (s-none), зеркало обязано повторять именно его, пока баг не исправлен.",
+  "note": "condition: первое совпадение выигрывает, else обязателен; нечисловой gt считается несовпадением и отдаёт управление следующей ветке/else; exists/notExists проверяются по непустоте; переменная сессии приоритетнее vars сценария. ИСТОРИЯ (t27→t29): эта трасса вскрыла баг — op=\"in\" с массивом в value никогда не матчился (скалярный expected давал null, и null-guard выходил раньше case \"in\"). Фикс t29: для op=in массив из value сравнивается ordinal ДО guard'а (ScenarioEngine.cs, matches()); скалярный value у in не загружается валидатором (E132 «in requires an array value»), скалярная ветка движка — оборонительная. Док §7.5, движок, TS-зеркало и трасса согласованы: team уходит по ветке s-team.",
   "generatedBy": "tests/MaxBotKit.Tests/Scenarios/ScenarioGoldenTraceTests.cs (MAXBOTKIT_GOLDEN=1 dotnet test)",
   "engine": {
     "assembly": "1.1.0.0",
@@ -284,7 +284,7 @@
       "expect": {
         "sent": [
           {
-            "text": "тариф неизвестен"
+            "text": "тариф team (op=in)"
           },
           {
             "text": "visits нет (notExists-логика)"
@@ -310,7 +310,7 @@
         "records": [],
         "reminders": []
       },
-      "note": "ответ team → gte не сработал (visits нет) → нечисловой gt не сматчился → else → eq pro неверно → in [team,ent] НЕ срабатывает (квирк движка, см. note) → else s-none"
+      "note": "ответ team → gte не сработал (visits нет) → нечисловой gt не сматчился → else → eq pro неверно → in [team,ent] МАТЧИТ (фикс t29: матчинг массива до null-guard) → s-team"
     },
     {
       "id": 3,

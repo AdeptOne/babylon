@@ -1042,6 +1042,17 @@ public sealed class ScenarioEngine : IDisposable
             return actual is null || actual.Length == 0;
         }
 
+        // §7.5: `in` takes a JSON array in `value`. It must be resolved before the scalar
+        // `expected` below (an array yields null there), otherwise the null guard would
+        // swallow every array match (t29 fix; golden condition-else trace).
+        if (op == "in" && when["value"] is JsonArray inOptions)
+        {
+            return actual is not null && inOptions
+                .OfType<JsonNode>()
+                .Select(o => o.GetValueKind() == JsonValueKind.String ? o.GetValue<string>() : o.ToJsonString())
+                .Any(o => string.Equals(actual, o, StringComparison.Ordinal));
+        }
+
         var expected = when["value"] switch
         {
             JsonNode value when value.GetValueKind() == JsonValueKind.String => RenderText(session, snapshot, value.GetValue<string>()),

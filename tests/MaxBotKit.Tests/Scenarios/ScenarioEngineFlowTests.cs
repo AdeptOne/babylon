@@ -139,6 +139,81 @@ public class ScenarioEngineFlowTests
         Assert.Equal("FIRST", h.Api.Last.Text);
     }
 
+    // ---- t29: `in` must honour the JSON array in `value` (§7.5). The golden condition-else
+    // trace caught that the scalar-expected null guard ran before case "in", so array values
+    // never matched. Doc == engine == TS mirror == trace after this fix.
+
+    [Theory]
+    [InlineData("b", "HIT")]    // string item in ["a","b",2,true] matches b
+    [InlineData("c", "ELSE")]   // …and c does not match
+    [InlineData("2", "HIT")]    // number items compare by raw text
+    [InlineData("true", "HIT")] // bool items compare as "true"/"false"
+    public async Task T29_in_operator_matches_the_value_array(string actual, string expectedBranch)
+    {
+        using var h = new ScenarioHarness();
+        var json = """
+            { "schemaVersion": 1, "id": "cin", "entry": "start", "vars": { "v": "__V__" },
+              "nodes": [ __NODES__ ] }
+            """.Replace("__V__", actual);
+        json = json.Replace("__NODES__", """
+            { "id": "start", "type": "start", "next": "c" },
+            { "id": "c", "type": "condition",
+              "branches": [ { "when": { "var": "v", "op": "in", "value": ["a", "b", 2, true] }, "goto": "hit" } ],
+              "else": "els" },
+            { "id": "hit", "type": "end", "text": "HIT" },
+            { "id": "els", "type": "end", "text": "ELSE" }
+            """);
+        Assert.True(h.Load(json).Success);
+
+        await h.Engine.ProcessBotStartedAsync(ScenarioHarness.BotStarted());
+
+        Assert.Equal(expectedBranch, h.Api.Last.Text);
+    }
+
+    [Fact]
+    public async Task T29_in_with_scalar_value_is_rejected_by_the_validator()
+    {
+        // §7.5: `in` takes an array. Scalar value never loads (E132), so the engine's scalar
+        // branch is defensive only — doc == validator == engine == TS mirror.
+        using var h = new ScenarioHarness();
+        const string Json = """
+            { "schemaVersion": 1, "id": "cineq", "entry": "start", "vars": { "v": "x" },
+              "nodes": [
+                { "id": "start", "type": "start", "next": "c" },
+                { "id": "c", "type": "condition",
+                  "branches": [ { "when": { "var": "v", "op": "in", "value": "x" }, "goto": "hit" } ],
+                  "else": "els" },
+                { "id": "hit", "type": "end", "text": "HIT" },
+                { "id": "els", "type": "end", "text": "ELSE" } ] }
+            """;
+        var outcome = h.Load(Json);
+
+        Assert.False(outcome.Success);
+        Assert.Contains(outcome.Errors, d => d.Code == "E132");
+        await Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task T29_contains_operator_matches_substrings()
+    {
+        using var h = new ScenarioHarness();
+        const string Json = """
+            { "schemaVersion": 1, "id": "ctn", "entry": "start", "vars": { "plan": "pro" },
+              "nodes": [
+                { "id": "start", "type": "start", "next": "c" },
+                { "id": "c", "type": "condition",
+                  "branches": [ { "when": { "var": "plan", "op": "contains", "value": "ro" }, "goto": "hit" } ],
+                  "else": "els" },
+                { "id": "hit", "type": "end", "text": "HIT" },
+                { "id": "els", "type": "end", "text": "ELSE" } ] }
+            """;
+        Assert.True(h.Load(Json).Success);
+
+        await h.Engine.ProcessBotStartedAsync(ScenarioHarness.BotStarted());
+
+        Assert.Equal("HIT", h.Api.Last.Text);
+    }
+
     // ---- D6: three invalid answers close via onFail; a valid answer writes a visible var.
 
     [Fact]

@@ -37,14 +37,18 @@ MAXBOTKIT_GOLDEN=1 dotnet test tests/MaxBotKit.Tests
 | `<utc-today>` | `sys.now.date` и `FormatDate` берут РЕАЛЬНЫЙ `DateTime.UtcNow`, а не инжектированные часы: без маски трасса протухала бы на следующий день |
 | не маскируется | `recordId.remindAtUnix`, `dueUnix`, ключи напоминаний `{scenario}:{sessionKey}:{node}`, `hash8` в payload — зеркало обязано вычислить это само |
 
-## Известные расхождения движка и дока (зафиксировано трассами)
+## История расхождений (зафиксировано трассами)
 
-* `condition.op = "in"` с **массивом** в `value` в C#-движке никогда не матчится: `expected`
-  вычисляется только из string/number/bool (`ScenarioEngine.cs:1045-1052`), для массива это
-  `null`, и guard `if (actual is null || expected is null) return false`
-  (`ScenarioEngine.cs:1054-1057`) выходит раньше `case "in"` (`ScenarioEngine.cs:1069-1072`).
-  Док §7.5 обещает `in` (value — массив). Трасса `condition-else.json` фиксирует **поведение
-  движка**, зеркало обязано повторять его, а не док, пока расхождение не исправлено.
+* **ИСПРАВЛЕНО (t29):** `condition.op = "in"` с **массивом** в `value` в C#-движке не
+  матчился вообще: скалярный `expected` вычислялся только из string/number/bool, для
+  массива получался `null`, и guard `if (actual is null || expected is null) return false`
+  выходил раньше `case "in"`. Трасса `condition-else.json` (t27) вскрыла расхождение с
+  доком §7.5. Фикс: матчинг массива (ordinal) выполняется до guard'а; скалярный `value`
+  у `in` отвергается валидатором (E132 «in requires an array value») — скалярная ветка
+  движка оборонительная.
+  Док == движок == TS-зеркало == трасса: `team` уходит по ветке `s-team`.
+
+* Расхождений док↔движок, требующих копирования бага в зеркало, на сейчас **нет**.
 
 ## Трассы
 

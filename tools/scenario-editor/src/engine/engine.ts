@@ -603,6 +603,15 @@ export class PreviewEngine {
     if (op === "exists") return actual !== null && actual.length > 0;
     if (op === "notExists") return actual === null || actual.length === 0;
 
+    // §7.5 + t29 fix (C# ScenarioEngine): `in` takes a JSON array in `value` and must be
+    // resolved BEFORE the scalar `expected` below, so the null guard cannot swallow array matches.
+    if (op === "in" && Array.isArray(when.value)) {
+      return (
+        actual !== null &&
+        when.value.map((v: any) => (typeof v === "string" ? v : String(v))).includes(actual)
+      );
+    }
+
     let expected: string | null = null;
     if (typeof when.value === "string") expected = this.render(when.value);
     else if (typeof when.value === "number") expected = String(when.value);
@@ -620,9 +629,8 @@ export class PreviewEngine {
       case "startsWith":
         return actual.startsWith(expected);
       case "in":
-        return Array.isArray(when.value)
-          ? when.value.map((v: any) => (typeof v === "string" ? v : String(v))).includes(actual)
-          : false;
+        // Scalar `in` never loads (validator E132 requires an array); defensive eq only.
+        return actual === expected;
       case "gt":
       case "gte":
       case "lt":

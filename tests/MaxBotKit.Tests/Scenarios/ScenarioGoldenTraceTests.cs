@@ -349,7 +349,7 @@ public sealed class ScenarioGoldenTraceTests
 
         t.StartStep("вопрос о тарифе (переменная session перекрывает сценарную vars.plan по §4)");
         t.Text("ответ team → gte не сработал (visits нет) → нечисловой gt не сматчился → else → "
-            + "eq pro неверно → in [team,ent] НЕ срабатывает (квирк движка, см. note) → else s-none", "team");
+            + "eq pro неверно → in [team,ent] МАТЧИТ (фикс t29: матчинг массива до null-guard) → s-team", "team");
         t.Text("exists=false → else → вводим 2 → gte 3 ложно → else n-small", "2");
         t.Raw("перезапуск сценария (та же графа, другие ответы)", () => t.StartAsync());
         t.Text("ответ pro → eq pro срабатывает раньше ветки in", "pro");
@@ -358,12 +358,12 @@ public sealed class ScenarioGoldenTraceTests
         return t.Render("condition: первое совпадение выигрывает, else обязателен; нечисловой gt считается "
             + "несовпадением и отдаёт управление следующей ветке/else; exists/notExists проверяются по непустоте; "
             + "переменная сессии приоритетнее vars сценария. "
-            + "КВИРК ДВИЖКА (найден этой трассой): op=\"in\" с массивом в value никогда не матчится — expected "
-            + "вычисляется из when[\"value\"] только для string/number/bool (ScenarioEngine.cs:1045-1052), для "
-            + "массива получается null, и guard `if (actual is null || expected is null) return false` "
-            + "(ScenarioEngine.cs:1054-1057) выходит раньше, чем доходит до case \"in\" (ScenarioEngine.cs:1069-1072). "
-            + "Док §7.5 обещает `in` (value — массив), т.е. док и зеркало расходятся с движком: трасса фиксирует "
-            + "ПОВЕДЕНИЕ ДВИЖКА (s-none), зеркало обязано повторять именно его, пока баг не исправлен.");
+            + "ИСТОРИЯ (t27→t29): эта трасса вскрыла баг — op=\"in\" с массивом в value никогда не матчился "
+            + "(скалярный expected давал null, и null-guard выходил раньше case \"in\"). Фикс t29: для op=in "
+            + "массив из value сравнивается ordinal ДО guard'а (ScenarioEngine.cs, matches()); скалярный value "
+            + "у in не загружается валидатором (E132 «in requires an array value»), скалярная ветка движка — "
+            + "оборонительная. Док §7.5, движок, "
+            + "TS-зеркало и трасса согласованы: team уходит по ветке s-team.");
     }
 
     // ---- 7/8) budgets ----------------------------------------------------------------------
@@ -993,14 +993,18 @@ public sealed class ScenarioGoldenTraceTests
         | `<utc-today>` | `sys.now.date` и `FormatDate` берут РЕАЛЬНЫЙ `DateTime.UtcNow`, а не инжектированные часы: без маски трасса протухала бы на следующий день |
         | не маскируется | `recordId.remindAtUnix`, `dueUnix`, ключи напоминаний `{scenario}:{sessionKey}:{node}`, `hash8` в payload — зеркало обязано вычислить это само |
 
-        ## Известные расхождения движка и дока (зафиксировано трассами)
+        ## История расхождений (зафиксировано трассами)
 
-        * `condition.op = "in"` с **массивом** в `value` в C#-движке никогда не матчится: `expected`
-          вычисляется только из string/number/bool (`ScenarioEngine.cs:1045-1052`), для массива это
-          `null`, и guard `if (actual is null || expected is null) return false`
-          (`ScenarioEngine.cs:1054-1057`) выходит раньше `case "in"` (`ScenarioEngine.cs:1069-1072`).
-          Док §7.5 обещает `in` (value — массив). Трасса `condition-else.json` фиксирует **поведение
-          движка**, зеркало обязано повторять его, а не док, пока расхождение не исправлено.
+        * **ИСПРАВЛЕНО (t29):** `condition.op = "in"` с **массивом** в `value` в C#-движке не
+          матчился вообще: скалярный `expected` вычислялся только из string/number/bool, для
+          массива получался `null`, и guard `if (actual is null || expected is null) return false`
+          выходил раньше `case "in"`. Трасса `condition-else.json` (t27) вскрыла расхождение с
+          доком §7.5. Фикс: матчинг массива (ordinal) выполняется до guard'а; скалярный `value`
+          у `in` отвергается валидатором (E132 «in requires an array value») — скалярная ветка
+          движка оборонительная.
+          Док == движок == TS-зеркало == трасса: `team` уходит по ветке `s-team`.
+
+        * Расхождений док↔движок, требующих копирования бага в зеркало, на сейчас **нет**.
 
         ## Трассы
 
