@@ -1,0 +1,425 @@
+{
+  "traceFormat": "maxbotkit-golden-trace/1",
+  "title": "condition-else",
+  "note": "condition: первое совпадение выигрывает, else обязателен; нечисловой gt считается несовпадением и отдаёт управление следующей ветке/else; exists/notExists проверяются по непустоте; переменная сессии приоритетнее vars сценария. КВИРК ДВИЖКА (найден этой трассой): op=\"in\" с массивом в value никогда не матчится — expected вычисляется из when[\"value\"] только для string/number/bool (ScenarioEngine.cs:1045-1052), для массива получается null, и guard `if (actual is null || expected is null) return false` (ScenarioEngine.cs:1054-1057) выходит раньше, чем доходит до case \"in\" (ScenarioEngine.cs:1069-1072). Док §7.5 обещает `in` (value — массив), т.е. док и зеркало расходятся с движком: трасса фиксирует ПОВЕДЕНИЕ ДВИЖКА (s-none), зеркало обязано повторять именно его, пока баг не исправлен.",
+  "generatedBy": "tests/MaxBotKit.Tests/Scenarios/ScenarioGoldenTraceTests.cs (MAXBOTKIT_GOLDEN=1 dotnet test)",
+  "engine": {
+    "assembly": "1.1.0.0",
+    "dslSchemaVersion": 1,
+    "maxStepsDefault": 40,
+    "maxHopsDefault": 10,
+    "sessionTtlMinutesDefault": 60,
+    "maxQuestionRetries": 3,
+    "maxCaptureTextRetries": 2
+  },
+  "clock": {
+    "kind": "MutableTimeProvider (fixed)",
+    "startUtc": "2026-03-04T12:00:00Z",
+    "startUnix": 1772625600,
+    "note": "sys.now.date в трассируемых сценариях не используется: он строится из реального DateTime.UtcNow, а не из TimeProvider (ScenarioTextRenderer.BuildSysVars)."
+  },
+  "user": {
+    "id": "777",
+    "name": "Тест",
+    "sessionKey": "scn:user:777"
+  },
+  "bookingFixture": {
+    "masters": [
+      {
+        "id": "anna",
+        "name": "Анна"
+      },
+      {
+        "id": "pavel",
+        "name": "Павел"
+      }
+    ],
+    "dates": [
+      "2026-03-05",
+      "2026-03-06"
+    ],
+    "slots": {
+      "2026-03-05": [
+        {
+          "date": "2026-03-05",
+          "time": "10:00",
+          "startUnix": 1772694000
+        },
+        {
+          "date": "2026-03-05",
+          "time": "11:30",
+          "startUnix": 1772699400
+        }
+      ],
+      "2026-03-06": []
+    },
+    "buttonLabelFormat": "\uD83D\uDC64 {name} · дата dd.MM (ddd) для прошедших дат, Сегодня/Завтра — иначе"
+  },
+  "masks": {
+    "recordId": "<recordId:N> — Guid.NewGuid() встроенного booking-sink, алиас по первому появлению",
+    "utcToday": "<utc-today> — маска sys.now.date и любой сегодняшней даты",
+    "notMasked": "recordId.remindAtUnix, dueUnix, ключи напоминаний и hash8 в payload — это зеркало обязано вычислить само"
+  },
+  "snapshot": {
+    "scenario": "cond",
+    "hash": "e77c8e42c7f56a83ff23578a6be1cbc543af898a80af484a6400d986ebf3bb0f",
+    "hash8": "e77c8e42",
+    "payloadTemplate": "sb1:cond:<hash8>:<nodeId>:r<row>c<col>"
+  },
+  "scenario": {
+    "schemaVersion": 1,
+    "id": "cond",
+    "name": "Condition coverage",
+    "entry": "start",
+    "vars": {
+      "plan": "pro"
+    },
+    "nodes": [
+      {
+        "id": "start",
+        "type": "start",
+        "next": "ask-plan"
+      },
+      {
+        "id": "ask-plan",
+        "type": "question",
+        "text": "Тариф?",
+        "saveTo": "plan",
+        "validate": {
+          "type": "text",
+          "minLength": 2
+        },
+        "retryText": "Длиннее",
+        "next": "c-visits"
+      },
+      {
+        "id": "c-visits",
+        "type": "condition",
+        "text": "",
+        "branches": [
+          {
+            "when": {
+              "var": "visits",
+              "op": "gte",
+              "value": 3
+            },
+            "goto": "n-yes"
+          },
+          {
+            "when": {
+              "var": "visits",
+              "op": "gt",
+              "value": "много"
+            },
+            "goto": "n-broken"
+          }
+        ],
+        "else": "c-plan"
+      },
+      {
+        "id": "n-yes",
+        "type": "message",
+        "text": "ветка gte (visits={{visits}})",
+        "next": "fin"
+      },
+      {
+        "id": "n-broken",
+        "type": "message",
+        "text": "нечисловый gt никогда не матчится",
+        "next": "fin"
+      },
+      {
+        "id": "c-plan",
+        "type": "condition",
+        "text": "",
+        "branches": [
+          {
+            "when": {
+              "var": "plan",
+              "op": "eq",
+              "value": "pro"
+            },
+            "goto": "s-pro"
+          },
+          {
+            "when": {
+              "var": "plan",
+              "op": "in",
+              "value": [
+                "team",
+                "ent"
+              ]
+            },
+            "goto": "s-team"
+          }
+        ],
+        "else": "s-none"
+      },
+      {
+        "id": "s-pro",
+        "type": "message",
+        "text": "тариф pro",
+        "next": "c-exists"
+      },
+      {
+        "id": "s-team",
+        "type": "message",
+        "text": "тариф team (op=in)",
+        "next": "c-exists"
+      },
+      {
+        "id": "s-none",
+        "type": "message",
+        "text": "тариф неизвестен",
+        "next": "c-exists"
+      },
+      {
+        "id": "c-exists",
+        "type": "condition",
+        "text": "",
+        "branches": [
+          {
+            "when": {
+              "var": "visits",
+              "op": "exists"
+            },
+            "goto": "has-visits"
+          }
+        ],
+        "else": "no-visits"
+      },
+      {
+        "id": "has-visits",
+        "type": "message",
+        "text": "визитов: {{visits}}",
+        "next": "fin"
+      },
+      {
+        "id": "no-visits",
+        "type": "message",
+        "text": "visits нет (notExists-логика)",
+        "next": "ask-visits"
+      },
+      {
+        "id": "ask-visits",
+        "type": "question",
+        "text": "Сколько визитов?",
+        "saveTo": "visits",
+        "validate": {
+          "type": "number"
+        },
+        "retryText": "Нужно число",
+        "next": "c-again"
+      },
+      {
+        "id": "c-again",
+        "type": "condition",
+        "text": "",
+        "branches": [
+          {
+            "when": {
+              "var": "visits",
+              "op": "gte",
+              "value": 3
+            },
+            "goto": "n-yes2"
+          }
+        ],
+        "else": "n-small"
+      },
+      {
+        "id": "n-yes2",
+        "type": "message",
+        "text": "постоянный клиент",
+        "next": "fin"
+      },
+      {
+        "id": "n-small",
+        "type": "message",
+        "text": "новый клиент (visits={{visits}})",
+        "next": "fin"
+      },
+      {
+        "id": "fin",
+        "type": "end",
+        "text": "готово"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": 1,
+      "do": {
+        "kind": "start"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Тариф?"
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "cond",
+          "node": "start",
+          "waiting": "ask-plan",
+          "vars": {},
+          "steps": 2,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": []
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "вопрос о тарифе (переменная session перекрывает сценарную vars.plan по §4)"
+    },
+    {
+      "id": 2,
+      "do": {
+        "text": "team",
+        "kind": "text"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "тариф неизвестен"
+          },
+          {
+            "text": "visits нет (notExists-логика)"
+          },
+          {
+            "text": "Сколько визитов?"
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "cond",
+          "node": "start",
+          "waiting": "ask-visits",
+          "vars": {
+            "plan": "team"
+          },
+          "steps": 8,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": []
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "ответ team → gte не сработал (visits нет) → нечисловой gt не сматчился → else → eq pro неверно → in [team,ent] НЕ срабатывает (квирк движка, см. note) → else s-none"
+    },
+    {
+      "id": 3,
+      "do": {
+        "text": "2",
+        "kind": "text"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "новый клиент (visits=2)"
+          },
+          {
+            "text": "готово"
+          }
+        ],
+        "answers": [],
+        "session": null,
+        "records": [],
+        "reminders": []
+      },
+      "note": "exists=false → else → вводим 2 → gte 3 ложно → else n-small"
+    },
+    {
+      "id": 4,
+      "do": {
+        "kind": "raw"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Тариф?"
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "cond",
+          "node": "start",
+          "waiting": "ask-plan",
+          "vars": {},
+          "steps": 2,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": []
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "перезапуск сценария (та же графа, другие ответы)"
+    },
+    {
+      "id": 5,
+      "do": {
+        "text": "pro",
+        "kind": "text"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "тариф pro"
+          },
+          {
+            "text": "visits нет (notExists-логика)"
+          },
+          {
+            "text": "Сколько визитов?"
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "cond",
+          "node": "start",
+          "waiting": "ask-visits",
+          "vars": {
+            "plan": "pro"
+          },
+          "steps": 8,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": []
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "ответ pro → eq pro срабатывает раньше ветки in"
+    },
+    {
+      "id": 6,
+      "do": {
+        "text": "5",
+        "kind": "text"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "постоянный клиент"
+          },
+          {
+            "text": "готово"
+          }
+        ],
+        "answers": [],
+        "session": null,
+        "records": [],
+        "reminders": []
+      },
+      "note": "вводим 5 → gte 3 истинно → ветка n-yes2"
+    }
+  ]
+}

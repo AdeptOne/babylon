@@ -1,0 +1,139 @@
+{
+  "traceFormat": "maxbotkit-golden-trace/1",
+  "title": "budget-steps",
+  "note": "Превышение maxSteps даёт тот же TooLongText; счётчик шагов живёт в сессии, поэтому следующий /start начинает с нуля, а не продолжает.",
+  "generatedBy": "tests/MaxBotKit.Tests/Scenarios/ScenarioGoldenTraceTests.cs (MAXBOTKIT_GOLDEN=1 dotnet test)",
+  "engine": {
+    "assembly": "1.1.0.0",
+    "dslSchemaVersion": 1,
+    "maxStepsDefault": 40,
+    "maxHopsDefault": 10,
+    "sessionTtlMinutesDefault": 60,
+    "maxQuestionRetries": 3,
+    "maxCaptureTextRetries": 2
+  },
+  "clock": {
+    "kind": "MutableTimeProvider (fixed)",
+    "startUtc": "2026-03-04T12:00:00Z",
+    "startUnix": 1772625600,
+    "note": "sys.now.date в трассируемых сценариях не используется: он строится из реального DateTime.UtcNow, а не из TimeProvider (ScenarioTextRenderer.BuildSysVars)."
+  },
+  "user": {
+    "id": "777",
+    "name": "Тест",
+    "sessionKey": "scn:user:777"
+  },
+  "bookingFixture": {
+    "masters": [
+      {
+        "id": "anna",
+        "name": "Анна"
+      },
+      {
+        "id": "pavel",
+        "name": "Павел"
+      }
+    ],
+    "dates": [
+      "2026-03-05",
+      "2026-03-06"
+    ],
+    "slots": {
+      "2026-03-05": [
+        {
+          "date": "2026-03-05",
+          "time": "10:00",
+          "startUnix": 1772694000
+        },
+        {
+          "date": "2026-03-05",
+          "time": "11:30",
+          "startUnix": 1772699400
+        }
+      ],
+      "2026-03-06": []
+    },
+    "buttonLabelFormat": "\uD83D\uDC64 {name} · дата dd.MM (ddd) для прошедших дат, Сегодня/Завтра — иначе"
+  },
+  "masks": {
+    "recordId": "<recordId:N> — Guid.NewGuid() встроенного booking-sink, алиас по первому появлению",
+    "utcToday": "<utc-today> — маска sys.now.date и любой сегодняшней даты",
+    "notMasked": "recordId.remindAtUnix, dueUnix, ключи напоминаний и hash8 в payload — это зеркало обязано вычислить само"
+  },
+  "snapshot": {
+    "scenario": "step-limit",
+    "hash": "45ba33731a8405e6a4fda46390598322366a076f4f48b198329eb489b7350e2f",
+    "hash8": "45ba3373",
+    "payloadTemplate": "sb1:step-limit:<hash8>:<nodeId>:r<row>c<col>"
+  },
+  "scenario": {
+    "schemaVersion": 1,
+    "id": "step-limit",
+    "name": "Step budget",
+    "entry": "start",
+    "limits": {
+      "maxHopsPerUpdate": 10,
+      "maxSteps": 2
+    },
+    "nodes": [
+      {
+        "id": "start",
+        "type": "start",
+        "next": "m1"
+      },
+      {
+        "id": "m1",
+        "type": "message",
+        "text": "1",
+        "next": "m2"
+      },
+      {
+        "id": "m2",
+        "type": "message",
+        "text": "2",
+        "next": "ask"
+      },
+      {
+        "id": "ask",
+        "type": "question",
+        "text": "Есть ещё силы?",
+        "saveTo": "answer",
+        "next": "m3"
+      },
+      {
+        "id": "m3",
+        "type": "message",
+        "text": "3",
+        "next": "fin"
+      },
+      {
+        "id": "fin",
+        "type": "end",
+        "text": "конец"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": 1,
+      "do": {
+        "kind": "start"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "1"
+          },
+          {
+            "text": "Сценарий слишком длинный, начнём заново \uD83D\uDE4F /start"
+          }
+        ],
+        "answers": [],
+        "session": null,
+        "records": [],
+        "reminders": []
+      },
+      "note": "maxSteps=2 кончается на m2 (хопы ещё в норме) → TooLongText + закрытие"
+    }
+  ]
+}

@@ -1,0 +1,367 @@
+{
+  "traceFormat": "maxbotkit-golden-trace/1",
+  "title": "reminder-delivery",
+  "note": "reminder: dueUnix = now + delay, ключ детерминирован, после доставки — MarkReminderSent (повторный скан молчит) и resume по then, пока TTL сессии жив.",
+  "generatedBy": "tests/MaxBotKit.Tests/Scenarios/ScenarioGoldenTraceTests.cs (MAXBOTKIT_GOLDEN=1 dotnet test)",
+  "engine": {
+    "assembly": "1.1.0.0",
+    "dslSchemaVersion": 1,
+    "maxStepsDefault": 40,
+    "maxHopsDefault": 10,
+    "sessionTtlMinutesDefault": 60,
+    "maxQuestionRetries": 3,
+    "maxCaptureTextRetries": 2
+  },
+  "clock": {
+    "kind": "MutableTimeProvider (fixed)",
+    "startUtc": "2026-03-04T12:00:00Z",
+    "startUnix": 1772625600,
+    "note": "sys.now.date в трассируемых сценариях не используется: он строится из реального DateTime.UtcNow, а не из TimeProvider (ScenarioTextRenderer.BuildSysVars)."
+  },
+  "user": {
+    "id": "777",
+    "name": "Тест",
+    "sessionKey": "scn:user:777"
+  },
+  "bookingFixture": {
+    "masters": [
+      {
+        "id": "anna",
+        "name": "Анна"
+      },
+      {
+        "id": "pavel",
+        "name": "Павел"
+      }
+    ],
+    "dates": [
+      "2026-03-05",
+      "2026-03-06"
+    ],
+    "slots": {
+      "2026-03-05": [
+        {
+          "date": "2026-03-05",
+          "time": "10:00",
+          "startUnix": 1772694000
+        },
+        {
+          "date": "2026-03-05",
+          "time": "11:30",
+          "startUnix": 1772699400
+        }
+      ],
+      "2026-03-06": []
+    },
+    "buttonLabelFormat": "\uD83D\uDC64 {name} · дата dd.MM (ddd) для прошедших дат, Сегодня/Завтра — иначе"
+  },
+  "masks": {
+    "recordId": "<recordId:N> — Guid.NewGuid() встроенного booking-sink, алиас по первому появлению",
+    "utcToday": "<utc-today> — маска sys.now.date и любой сегодняшней даты",
+    "notMasked": "recordId.remindAtUnix, dueUnix, ключи напоминаний и hash8 в payload — это зеркало обязано вычислить само"
+  },
+  "snapshot": {
+    "scenario": "rem",
+    "hash": "7e7e2b662ba36d88d44329396a0524e3ed3593659a3dca553b4ae4e42d94b203",
+    "hash8": "7e7e2b66",
+    "payloadTemplate": "sb1:rem:<hash8>:<nodeId>:r<row>c<col>"
+  },
+  "scenario": {
+    "schemaVersion": 1,
+    "id": "rem",
+    "name": "Reminder delivery",
+    "entry": "start",
+    "limits": {
+      "sessionTtlMinutes": 1440
+    },
+    "nodes": [
+      {
+        "id": "start",
+        "type": "start",
+        "next": "arm"
+      },
+      {
+        "id": "arm",
+        "type": "reminder",
+        "delay": "PT2H",
+        "text": "⏰ Не забудьте про визит",
+        "then": "after",
+        "next": "wait"
+      },
+      {
+        "id": "wait",
+        "type": "menu",
+        "text": "Ждём",
+        "rows": [
+          [
+            {
+              "text": "ОК",
+              "goto": "finish"
+            }
+          ]
+        ]
+      },
+      {
+        "id": "after",
+        "type": "message",
+        "text": "после доставки возобновились",
+        "next": "wait"
+      },
+      {
+        "id": "finish",
+        "type": "end",
+        "text": "пока"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": 1,
+      "do": {
+        "kind": "start"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Ждём",
+            "keyboard": [
+              [
+                {
+                  "type": "callback",
+                  "text": "ОК",
+                  "payload": "sb1:rem:7e7e2b66:wait:r0c0"
+                }
+              ]
+            ]
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "rem",
+          "node": "start",
+          "waiting": "wait",
+          "vars": {},
+          "steps": 3,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": [
+            [
+              {
+                "text": "ОК",
+                "goto": "finish",
+                "saves": null
+              }
+            ]
+          ]
+        },
+        "records": [],
+        "reminders": [
+          {
+            "key": "rem:scn:user:777:arm",
+            "userId": "777",
+            "scenario": "rem",
+            "hash": "7e7e2b662ba36d88d44329396a0524e3ed3593659a3dca553b4ae4e42d94b203",
+            "nodeId": "arm",
+            "text": "⏰ Не забудьте про визит",
+            "then": "after",
+            "dueUnix": 1772632800,
+            "sent": false
+          }
+        ]
+      },
+      "note": "reminder поставлен: dueUnix = now + PT2H, key = {scenario}:{sessionKey}:{node}"
+    },
+    {
+      "id": 2,
+      "do": {
+        "advanceSeconds": 5400,
+        "kind": "scan"
+      },
+      "expect": {
+        "sent": [],
+        "answers": [],
+        "session": {
+          "scenario": "rem",
+          "node": "start",
+          "waiting": "wait",
+          "vars": {},
+          "steps": 3,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": [
+            [
+              {
+                "text": "ОК",
+                "goto": "finish",
+                "saves": null
+              }
+            ]
+          ]
+        },
+        "records": [],
+        "reminders": [
+          {
+            "key": "rem:scn:user:777:arm",
+            "userId": "777",
+            "scenario": "rem",
+            "hash": "7e7e2b662ba36d88d44329396a0524e3ed3593659a3dca553b4ae4e42d94b203",
+            "nodeId": "arm",
+            "text": "⏰ Не забудьте про визит",
+            "then": "after",
+            "dueUnix": 1772632800,
+            "sent": false
+          }
+        ]
+      },
+      "note": "90 минут — reminder ещё не созрел, скан молчит"
+    },
+    {
+      "id": 3,
+      "do": {
+        "advanceSeconds": 1800,
+        "kind": "scan"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "⏰ Не забудьте про визит"
+          },
+          {
+            "text": "после доставки возобновились"
+          },
+          {
+            "text": "Ждём",
+            "keyboard": [
+              [
+                {
+                  "type": "callback",
+                  "text": "ОК",
+                  "payload": "sb1:rem:7e7e2b66:wait:r0c0"
+                }
+              ]
+            ]
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "rem",
+          "node": "start",
+          "waiting": "wait",
+          "vars": {},
+          "steps": 5,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": [
+            [
+              {
+                "text": "ОК",
+                "goto": "finish",
+                "saves": null
+              }
+            ]
+          ]
+        },
+        "records": [],
+        "reminders": [
+          {
+            "key": "rem:scn:user:777:arm",
+            "userId": "777",
+            "scenario": "rem",
+            "hash": "7e7e2b662ba36d88d44329396a0524e3ed3593659a3dca553b4ae4e42d94b203",
+            "nodeId": "arm",
+            "text": "⏰ Не забудьте про визит",
+            "then": "after",
+            "dueUnix": 1772632800,
+            "sent": true
+          }
+        ]
+      },
+      "note": "ещё 30 минут → доставка текста + resume по then=after → снова wait"
+    },
+    {
+      "id": 4,
+      "do": {
+        "advanceSeconds": 60,
+        "kind": "scan"
+      },
+      "expect": {
+        "sent": [],
+        "answers": [],
+        "session": {
+          "scenario": "rem",
+          "node": "start",
+          "waiting": "wait",
+          "vars": {},
+          "steps": 5,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": [
+            [
+              {
+                "text": "ОК",
+                "goto": "finish",
+                "saves": null
+              }
+            ]
+          ]
+        },
+        "records": [],
+        "reminders": [
+          {
+            "key": "rem:scn:user:777:arm",
+            "userId": "777",
+            "scenario": "rem",
+            "hash": "7e7e2b662ba36d88d44329396a0524e3ed3593659a3dca553b4ae4e42d94b203",
+            "nodeId": "arm",
+            "text": "⏰ Не забудьте про визит",
+            "then": "after",
+            "dueUnix": 1772632800,
+            "sent": true
+          }
+        ]
+      },
+      "note": "повторный скан → sent-идемпотентность, дубля нет"
+    },
+    {
+      "id": 5,
+      "do": {
+        "row": 0,
+        "col": 0,
+        "payload": "sb1:rem:7e7e2b66:wait:r0c0",
+        "kind": "press"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "пока"
+          }
+        ],
+        "answers": [
+          {
+            "notification": "✅"
+          }
+        ],
+        "session": null,
+        "records": [],
+        "reminders": [
+          {
+            "key": "rem:scn:user:777:arm",
+            "userId": "777",
+            "scenario": "rem",
+            "hash": "7e7e2b662ba36d88d44329396a0524e3ed3593659a3dca553b4ae4e42d94b203",
+            "nodeId": "arm",
+            "text": "⏰ Не забудьте про визит",
+            "then": "after",
+            "dueUnix": 1772632800,
+            "sent": true
+          }
+        ]
+      },
+      "note": "после resume сессия снова ждёт меню → finish (end)"
+    }
+  ]
+}

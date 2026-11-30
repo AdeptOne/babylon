@@ -1,0 +1,490 @@
+{
+  "traceFormat": "maxbotkit-golden-trace/1",
+  "title": "question-retries",
+  "note": "Все четыре текста причин отказа question: «нужно число», «нужен телефон в формате +7…», «длина должна быть N–M символов», «не соответствует формату». Ретрай = retryText + «\\n(причина)». Превышение maxRetries с onFail ведёт на onFail; без onFail движок вместо этого шлёт «Не получилось, начнём заново \uD83D\uDE4F /start» и закрывает сессию.",
+  "generatedBy": "tests/MaxBotKit.Tests/Scenarios/ScenarioGoldenTraceTests.cs (MAXBOTKIT_GOLDEN=1 dotnet test)",
+  "engine": {
+    "assembly": "1.1.0.0",
+    "dslSchemaVersion": 1,
+    "maxStepsDefault": 40,
+    "maxHopsDefault": 10,
+    "sessionTtlMinutesDefault": 60,
+    "maxQuestionRetries": 3,
+    "maxCaptureTextRetries": 2
+  },
+  "clock": {
+    "kind": "MutableTimeProvider (fixed)",
+    "startUtc": "2026-03-04T12:00:00Z",
+    "startUnix": 1772625600,
+    "note": "sys.now.date в трассируемых сценариях не используется: он строится из реального DateTime.UtcNow, а не из TimeProvider (ScenarioTextRenderer.BuildSysVars)."
+  },
+  "user": {
+    "id": "777",
+    "name": "Тест",
+    "sessionKey": "scn:user:777"
+  },
+  "bookingFixture": {
+    "masters": [
+      {
+        "id": "anna",
+        "name": "Анна"
+      },
+      {
+        "id": "pavel",
+        "name": "Павел"
+      }
+    ],
+    "dates": [
+      "2026-03-05",
+      "2026-03-06"
+    ],
+    "slots": {
+      "2026-03-05": [
+        {
+          "date": "2026-03-05",
+          "time": "10:00",
+          "startUnix": 1772694000
+        },
+        {
+          "date": "2026-03-05",
+          "time": "11:30",
+          "startUnix": 1772699400
+        }
+      ],
+      "2026-03-06": []
+    },
+    "buttonLabelFormat": "\uD83D\uDC64 {name} · дата dd.MM (ddd) для прошедших дат, Сегодня/Завтра — иначе"
+  },
+  "masks": {
+    "recordId": "<recordId:N> — Guid.NewGuid() встроенного booking-sink, алиас по первому появлению",
+    "utcToday": "<utc-today> — маска sys.now.date и любой сегодняшней даты",
+    "notMasked": "recordId.remindAtUnix, dueUnix, ключи напоминаний и hash8 в payload — это зеркало обязано вычислить само"
+  },
+  "snapshot": {
+    "scenario": "q-reasons",
+    "hash": "9f4f8a37c0d438c401d5e57957275747f227ec3c557dbfe36e1080fe4ca23058",
+    "hash8": "9f4f8a37",
+    "payloadTemplate": "sb1:q-reasons:<hash8>:<nodeId>:r<row>c<col>"
+  },
+  "scenario": {
+    "schemaVersion": 1,
+    "id": "q-reasons",
+    "name": "Question reasons",
+    "entry": "start",
+    "nodes": [
+      {
+        "id": "start",
+        "type": "start",
+        "next": "ask-number"
+      },
+      {
+        "id": "ask-number",
+        "type": "question",
+        "text": "Сколько?",
+        "saveTo": "count",
+        "validate": {
+          "type": "number"
+        },
+        "retryText": "Нужно число",
+        "next": "ask-phone"
+      },
+      {
+        "id": "ask-phone",
+        "type": "question",
+        "text": "Телефон?",
+        "saveTo": "phone",
+        "validate": {
+          "type": "phone"
+        },
+        "retryText": "Нужен телефон",
+        "next": "ask-name"
+      },
+      {
+        "id": "ask-name",
+        "type": "question",
+        "text": "Имя?",
+        "saveTo": "name",
+        "validate": {
+          "type": "text",
+          "minLength": 2,
+          "maxLength": 4
+        },
+        "retryText": "Имя",
+        "next": "ask-city"
+      },
+      {
+        "id": "ask-city",
+        "type": "question",
+        "text": "Код города?",
+        "saveTo": "city",
+        "validate": {
+          "type": "text",
+          "pattern": "^[a-z]+$"
+        },
+        "retryText": "Код",
+        "next": "ask-word"
+      },
+      {
+        "id": "ask-word",
+        "type": "question",
+        "text": "Слово из трёх букв?",
+        "saveTo": "word",
+        "validate": {
+          "type": "text",
+          "pattern": "^[а-я]{3}$"
+        },
+        "retryText": "Ещё раз",
+        "maxRetries": 1,
+        "onFail": "give-up",
+        "next": "done"
+      },
+      {
+        "id": "give-up",
+        "type": "end",
+        "text": "Не вышло \uD83D\uDE4F"
+      },
+      {
+        "id": "done",
+        "type": "end",
+        "text": "count={{count}} phone={{phone}} name={{name}} city={{city}}"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": 1,
+      "do": {
+        "kind": "start"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Сколько?"
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "q-reasons",
+          "node": "start",
+          "waiting": "ask-number",
+          "vars": {},
+          "steps": 2,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": []
+        },
+        "records": [],
+        "reminders": []
+      }
+    },
+    {
+      "id": 2,
+      "do": {
+        "text": "abc",
+        "kind": "text"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Нужно число\n(нужно число)"
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "q-reasons",
+          "node": "start",
+          "waiting": "ask-number",
+          "vars": {},
+          "steps": 2,
+          "retries": 1,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": []
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "не-число → причина «нужно число»"
+    },
+    {
+      "id": 3,
+      "do": {
+        "text": "42",
+        "kind": "text"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Телефон?"
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "q-reasons",
+          "node": "start",
+          "waiting": "ask-phone",
+          "vars": {
+            "count": "42"
+          },
+          "steps": 3,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": []
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "число → ask-phone"
+    },
+    {
+      "id": 4,
+      "do": {
+        "text": "12345",
+        "kind": "text"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Нужен телефон\n(нужен телефон в формате +7…)"
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "q-reasons",
+          "node": "start",
+          "waiting": "ask-phone",
+          "vars": {
+            "count": "42"
+          },
+          "steps": 3,
+          "retries": 1,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": []
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "плохой телефон → причина «нужен телефон в формате +7…»"
+    },
+    {
+      "id": 5,
+      "do": {
+        "text": "8 900 123-45-67",
+        "kind": "text"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Имя?"
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "q-reasons",
+          "node": "start",
+          "waiting": "ask-name",
+          "vars": {
+            "count": "42",
+            "phone": "+79001234567"
+          },
+          "steps": 4,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": []
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "телефон с восьмёркой и пробелами → нормализация в +7… → ask-name"
+    },
+    {
+      "id": 6,
+      "do": {
+        "text": "Я",
+        "kind": "text"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Имя\n(длина должна быть 2–4 символов)"
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "q-reasons",
+          "node": "start",
+          "waiting": "ask-name",
+          "vars": {
+            "count": "42",
+            "phone": "+79001234567"
+          },
+          "steps": 4,
+          "retries": 1,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": []
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "короче minLength → причина «длина должна быть 2–4 символов»"
+    },
+    {
+      "id": 7,
+      "do": {
+        "text": "Ира",
+        "kind": "text"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Код города?"
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "q-reasons",
+          "node": "start",
+          "waiting": "ask-city",
+          "vars": {
+            "count": "42",
+            "name": "Ира",
+            "phone": "+79001234567"
+          },
+          "steps": 5,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": []
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "имя по длине ок → ask-city"
+    },
+    {
+      "id": 8,
+      "do": {
+        "text": "MSK",
+        "kind": "text"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Код\n(не соответствует формату)"
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "q-reasons",
+          "node": "start",
+          "waiting": "ask-city",
+          "vars": {
+            "count": "42",
+            "name": "Ира",
+            "phone": "+79001234567"
+          },
+          "steps": 5,
+          "retries": 1,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": []
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "паттерн ^[a-z]+$ не совпал → причина «не соответствует формату»"
+    },
+    {
+      "id": 9,
+      "do": {
+        "text": "msk",
+        "kind": "text"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Слово из трёх букв?"
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "q-reasons",
+          "node": "start",
+          "waiting": "ask-word",
+          "vars": {
+            "city": "msk",
+            "count": "42",
+            "name": "Ира",
+            "phone": "+79001234567"
+          },
+          "steps": 6,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": []
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "паттерн совпал → ask-word"
+    },
+    {
+      "id": 10,
+      "do": {
+        "text": "аб",
+        "kind": "text"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Ещё раз\n(не соответствует формату)"
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "q-reasons",
+          "node": "start",
+          "waiting": "ask-word",
+          "vars": {
+            "city": "msk",
+            "count": "42",
+            "name": "Ира",
+            "phone": "+79001234567"
+          },
+          "steps": 6,
+          "retries": 1,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": []
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "1-й отказ при maxRetries=1 → ретрай с причиной"
+    },
+    {
+      "id": 11,
+      "do": {
+        "text": "абвгд",
+        "kind": "text"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Не вышло \uD83D\uDE4F"
+          }
+        ],
+        "answers": [],
+        "session": null,
+        "records": [],
+        "reminders": []
+      },
+      "note": "2-й отказ — лимит исчерпан → onFail (give-up), сессия закрыта"
+    }
+  ]
+}

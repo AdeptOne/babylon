@@ -1,0 +1,1271 @@
+{
+  "traceFormat": "maxbotkit-golden-trace/1",
+  "title": "booking-11",
+  "note": "Официальный пример §11 (18 узлов, все 9 типов). Динамические меню строит эталонный booking-провайдер: мастера anna/pavel, даты 2026-03-05/2026-03-06, слоты 10:00 и 11:30 только 05.03. Подписи дат идут через FormatDate, который сравнивает с РЕАЛЬНЫМ «сегодня» → для этих дат всегда формат «dd.MM (ddd)» (локаль ru-RU), «Сегодня»/«Завтра» для них невозможны.",
+  "generatedBy": "tests/MaxBotKit.Tests/Scenarios/ScenarioGoldenTraceTests.cs (MAXBOTKIT_GOLDEN=1 dotnet test)",
+  "engine": {
+    "assembly": "1.1.0.0",
+    "dslSchemaVersion": 1,
+    "maxStepsDefault": 40,
+    "maxHopsDefault": 10,
+    "sessionTtlMinutesDefault": 60,
+    "maxQuestionRetries": 3,
+    "maxCaptureTextRetries": 2
+  },
+  "clock": {
+    "kind": "MutableTimeProvider (fixed)",
+    "startUtc": "2026-03-04T12:00:00Z",
+    "startUnix": 1772625600,
+    "note": "sys.now.date в трассируемых сценариях не используется: он строится из реального DateTime.UtcNow, а не из TimeProvider (ScenarioTextRenderer.BuildSysVars)."
+  },
+  "user": {
+    "id": "777",
+    "name": "Тест",
+    "sessionKey": "scn:user:777"
+  },
+  "bookingFixture": {
+    "masters": [
+      {
+        "id": "anna",
+        "name": "Анна"
+      },
+      {
+        "id": "pavel",
+        "name": "Павел"
+      }
+    ],
+    "dates": [
+      "2026-03-05",
+      "2026-03-06"
+    ],
+    "slots": {
+      "2026-03-05": [
+        {
+          "date": "2026-03-05",
+          "time": "10:00",
+          "startUnix": 1772694000
+        },
+        {
+          "date": "2026-03-05",
+          "time": "11:30",
+          "startUnix": 1772699400
+        }
+      ],
+      "2026-03-06": []
+    },
+    "buttonLabelFormat": "\uD83D\uDC64 {name} · дата dd.MM (ddd) для прошедших дат, Сегодня/Завтра — иначе"
+  },
+  "masks": {
+    "recordId": "<recordId:N> — Guid.NewGuid() встроенного booking-sink, алиас по первому появлению",
+    "utcToday": "<utc-today> — маска sys.now.date и любой сегодняшней даты",
+    "notMasked": "recordId.remindAtUnix, dueUnix, ключи напоминаний и hash8 в payload — это зеркало обязано вычислить само"
+  },
+  "snapshot": {
+    "scenario": "booking",
+    "hash": "882d11bc452a5435facce37a6d580129b69ff770f46eeb106841541a427bec47",
+    "hash8": "882d11bc",
+    "payloadTemplate": "sb1:booking:<hash8>:<nodeId>:r<row>c<col>"
+  },
+  "scenario": {
+    "$schema": "https://maxbotkit.dev/schema/scenario-1.0.json",
+    "schemaVersion": 1,
+    "id": "booking",
+    "name": "Запись на услугу",
+    "description": "Мини-барбершоп: выбор услуги, мастера, времени; заявка, контакт, напоминание.",
+    "entry": "start",
+    "limits": {
+      "maxSteps": 40,
+      "sessionTtlMinutes": 60
+    },
+    "vars": {
+      "businessName": "Барбершоп «Топор»"
+    },
+    "nodes": [
+      {
+        "id": "start",
+        "type": "start",
+        "next": "greet"
+      },
+      {
+        "id": "greet",
+        "type": "message",
+        "text": "\uD83D\uDC88 {{businessName}} — онлайн-запись\n\nВыберите услугу и время — мастер подтвердит, а мы напомним о визите.",
+        "next": "main-menu"
+      },
+      {
+        "id": "main-menu",
+        "type": "menu",
+        "text": "С чего начнём? \uD83D\uDC47",
+        "rows": [
+          [
+            {
+              "text": "\uD83D\uDDD3 Записаться",
+              "goto": "choose-service"
+            }
+          ],
+          [
+            {
+              "text": "ℹ️ О нас",
+              "goto": "about"
+            }
+          ]
+        ]
+      },
+      {
+        "id": "about",
+        "type": "message",
+        "text": "Мы каждый день 9:00–20:00. Запись — кнопками, напоминание — за сутки.",
+        "next": "main-menu"
+      },
+      {
+        "id": "choose-service",
+        "type": "menu",
+        "text": "Что выбираем? \uD83D\uDC47",
+        "rows": [
+          [
+            {
+              "text": "✂️ Стрижка — 1 500 ₽",
+              "goto": "choose-master",
+              "save": {
+                "var": "serviceId",
+                "value": "haircut"
+              }
+            }
+          ],
+          [
+            {
+              "text": "\uD83E\uDE92 Борода — 900 ₽",
+              "goto": "choose-master",
+              "save": {
+                "var": "serviceId",
+                "value": "beard"
+              }
+            }
+          ],
+          [
+            {
+              "text": "\uD83D\uDC88 Стрижка + борода — 2 100 ₽",
+              "goto": "choose-master",
+              "save": {
+                "var": "serviceId",
+                "value": "complex"
+              }
+            }
+          ],
+          [
+            {
+              "text": "✖️ Отмена",
+              "goto": "bye"
+            }
+          ]
+        ]
+      },
+      {
+        "id": "choose-master",
+        "type": "menu",
+        "text": "Кого из мастеров?",
+        "rows": [
+          [
+            {
+              "text": "\uD83D\uDC64 Анна",
+              "goto": "choose-date",
+              "save": {
+                "var": "masterId",
+                "value": "anna"
+              }
+            }
+          ],
+          [
+            {
+              "text": "\uD83D\uDC64 Павел",
+              "goto": "choose-date",
+              "save": {
+                "var": "masterId",
+                "value": "pavel"
+              }
+            }
+          ],
+          [
+            {
+              "text": "⬅️ Назад",
+              "goto": "choose-service"
+            }
+          ]
+        ]
+      },
+      {
+        "id": "choose-date",
+        "type": "menu",
+        "text": "Когда удобно? (мастер {{masterId}})",
+        "source": {
+          "provider": "booking",
+          "action": "dates",
+          "args": {
+            "service": "{{serviceId}}",
+            "master": "{{masterId}}"
+          }
+        },
+        "onSelect": "choose-slot",
+        "onEmpty": "no-slots"
+      },
+      {
+        "id": "choose-slot",
+        "type": "menu",
+        "text": "\uD83D\uDCC5 {{date}} — свободные окна (UTC+3):",
+        "source": {
+          "provider": "booking",
+          "action": "slots",
+          "args": {
+            "service": "{{serviceId}}",
+            "master": "{{masterId}}",
+            "date": "{{date}}"
+          }
+        },
+        "onSelect": "confirm-booking",
+        "rowsTail": [
+          [
+            {
+              "text": "⬅️ Другой день",
+              "goto": "choose-date"
+            }
+          ]
+        ],
+        "onEmpty": "no-slots"
+      },
+      {
+        "id": "no-slots",
+        "type": "message",
+        "text": "В этот день свободных окон нет \uD83D\uDE4F Выберите другое:",
+        "next": "choose-date"
+      },
+      {
+        "id": "confirm-booking",
+        "type": "menu",
+        "text": "\uD83D\uDC88 {{businessName}} — проверьте запись\n\n{{serviceId}} · мастер {{masterId}}\n\uD83D\uDCC5 {{date}} в {{time}}\n\nВсё верно?",
+        "rows": [
+          [
+            {
+              "text": "✅ Подтвердить запись",
+              "goto": "save-booking"
+            }
+          ],
+          [
+            {
+              "text": "⬅️ Другое время",
+              "goto": "choose-slot"
+            }
+          ]
+        ]
+      },
+      {
+        "id": "save-booking",
+        "type": "record",
+        "target": "booking",
+        "fields": {
+          "service": "{{serviceId}}",
+          "master": "{{masterId}}",
+          "startUnix": "{{slotUnix}}",
+          "remindOffsetHours": 24
+        },
+        "saveAs": "recordId",
+        "next": "is-returning"
+      },
+      {
+        "id": "is-returning",
+        "type": "condition",
+        "text": "",
+        "branches": [
+          {
+            "when": {
+              "var": "visitsCount",
+              "op": "gte",
+              "value": 1
+            },
+            "goto": "ask-phone"
+          }
+        ],
+        "else": "ask-name"
+      },
+      {
+        "id": "ask-name",
+        "type": "question",
+        "text": "Как вас зовут?",
+        "saveTo": "customerName",
+        "validate": {
+          "type": "text",
+          "minLength": 2,
+          "maxLength": 60,
+          "pattern": "^[^0-9]+$"
+        },
+        "retryText": "Напишите имя без цифр (2–60 символов) \uD83D\uDE42",
+        "maxRetries": 2,
+        "onFail": "give-up",
+        "next": "ask-phone"
+      },
+      {
+        "id": "give-up",
+        "type": "end",
+        "text": "Не получилось записать \uD83D\uDE4F Напишите /start, когда будете готовы."
+      },
+      {
+        "id": "ask-phone",
+        "type": "capture",
+        "kind": "contact",
+        "text": "Нужен телефон: на него придёт напоминание. Нажмите кнопку — MAX подставит номер из профиля.",
+        "buttonText": "\uD83D\uDCF1 Поделиться телефоном",
+        "saveTo": {
+          "phone": "phone"
+        },
+        "next": "remind-day-before",
+        "onSkip": "give-up",
+        "timeoutMinutes": 10,
+        "onTimeout": "give-up"
+      },
+      {
+        "id": "remind-day-before",
+        "type": "reminder",
+        "at": {
+          "var": "recordId.remindAtUnix"
+        },
+        "text": "⏰ Завтра запись в {{businessName}} ({{serviceId}}, мастер {{masterId}}). Перенести/отменить — /start",
+        "then": null,
+        "next": "done"
+      },
+      {
+        "id": "done",
+        "type": "end",
+        "text": "⏳ Заявка отправлена! Мастер подтвердит, и мы напомним о визите."
+      },
+      {
+        "id": "bye",
+        "type": "end",
+        "text": "До встречи! \uD83D\uDC4B Новая запись — /start"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": 1,
+      "do": {
+        "kind": "start"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "\uD83D\uDC88 Барбершоп «Топор» — онлайн-запись\n\nВыберите услугу и время — мастер подтвердит, а мы напомним о визите."
+          },
+          {
+            "text": "С чего начнём? \uD83D\uDC47",
+            "keyboard": [
+              [
+                {
+                  "type": "callback",
+                  "text": "\uD83D\uDDD3 Записаться",
+                  "payload": "sb1:booking:882d11bc:main-menu:r0c0"
+                }
+              ],
+              [
+                {
+                  "type": "callback",
+                  "text": "ℹ️ О нас",
+                  "payload": "sb1:booking:882d11bc:main-menu:r1c0"
+                }
+              ]
+            ]
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "booking",
+          "node": "start",
+          "waiting": "main-menu",
+          "vars": {},
+          "steps": 3,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": [
+            [
+              {
+                "text": "\uD83D\uDDD3 Записаться",
+                "goto": "choose-service",
+                "saves": null
+              }
+            ],
+            [
+              {
+                "text": "ℹ️ О нас",
+                "goto": "about",
+                "saves": null
+              }
+            ]
+          ]
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "start → greet → main-menu (статическое меню, сессия ждёт callback)"
+    },
+    {
+      "id": 2,
+      "do": {
+        "row": 0,
+        "col": 0,
+        "payload": "sb1:booking:882d11bc:main-menu:r0c0",
+        "kind": "press"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Что выбираем? \uD83D\uDC47",
+            "keyboard": [
+              [
+                {
+                  "type": "callback",
+                  "text": "✂️ Стрижка — 1 500 ₽",
+                  "payload": "sb1:booking:882d11bc:choose-service:r0c0"
+                }
+              ],
+              [
+                {
+                  "type": "callback",
+                  "text": "\uD83E\uDE92 Борода — 900 ₽",
+                  "payload": "sb1:booking:882d11bc:choose-service:r1c0"
+                }
+              ],
+              [
+                {
+                  "type": "callback",
+                  "text": "\uD83D\uDC88 Стрижка + борода — 2 100 ₽",
+                  "payload": "sb1:booking:882d11bc:choose-service:r2c0"
+                }
+              ],
+              [
+                {
+                  "type": "callback",
+                  "text": "✖️ Отмена",
+                  "payload": "sb1:booking:882d11bc:choose-service:r3c0"
+                }
+              ]
+            ]
+          }
+        ],
+        "answers": [
+          {
+            "notification": "✅"
+          }
+        ],
+        "session": {
+          "scenario": "booking",
+          "node": "start",
+          "waiting": "choose-service",
+          "vars": {},
+          "steps": 4,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": [
+            [
+              {
+                "text": "✂️ Стрижка — 1 500 ₽",
+                "goto": "choose-master",
+                "saves": {
+                  "serviceId": "haircut"
+                }
+              }
+            ],
+            [
+              {
+                "text": "\uD83E\uDE92 Борода — 900 ₽",
+                "goto": "choose-master",
+                "saves": {
+                  "serviceId": "beard"
+                }
+              }
+            ],
+            [
+              {
+                "text": "\uD83D\uDC88 Стрижка + борода — 2 100 ₽",
+                "goto": "choose-master",
+                "saves": {
+                  "serviceId": "complex"
+                }
+              }
+            ],
+            [
+              {
+                "text": "✖️ Отмена",
+                "goto": "bye",
+                "saves": null
+              }
+            ]
+          ]
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "«\uD83D\uDDD3 Записаться» → choose-service"
+    },
+    {
+      "id": 3,
+      "do": {
+        "row": 0,
+        "col": 0,
+        "payload": "sb1:booking:882d11bc:choose-service:r0c0",
+        "kind": "press"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Кого из мастеров?",
+            "keyboard": [
+              [
+                {
+                  "type": "callback",
+                  "text": "\uD83D\uDC64 Анна",
+                  "payload": "sb1:booking:882d11bc:choose-master:r0c0"
+                }
+              ],
+              [
+                {
+                  "type": "callback",
+                  "text": "\uD83D\uDC64 Павел",
+                  "payload": "sb1:booking:882d11bc:choose-master:r1c0"
+                }
+              ],
+              [
+                {
+                  "type": "callback",
+                  "text": "⬅️ Назад",
+                  "payload": "sb1:booking:882d11bc:choose-master:r2c0"
+                }
+              ]
+            ]
+          }
+        ],
+        "answers": [
+          {
+            "notification": "✅"
+          }
+        ],
+        "session": {
+          "scenario": "booking",
+          "node": "start",
+          "waiting": "choose-master",
+          "vars": {
+            "serviceId": "haircut"
+          },
+          "steps": 5,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": [
+            [
+              {
+                "text": "\uD83D\uDC64 Анна",
+                "goto": "choose-date",
+                "saves": {
+                  "masterId": "anna"
+                }
+              }
+            ],
+            [
+              {
+                "text": "\uD83D\uDC64 Павел",
+                "goto": "choose-date",
+                "saves": {
+                  "masterId": "pavel"
+                }
+              }
+            ],
+            [
+              {
+                "text": "⬅️ Назад",
+                "goto": "choose-service",
+                "saves": null
+              }
+            ]
+          ]
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "первая услуга (save serviceId) → choose-master"
+    },
+    {
+      "id": 4,
+      "do": {
+        "row": 0,
+        "col": 0,
+        "payload": "sb1:booking:882d11bc:choose-master:r0c0",
+        "kind": "press"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Когда удобно? (мастер anna)",
+            "keyboard": [
+              [
+                {
+                  "type": "callback",
+                  "text": "05.03 (чт)",
+                  "payload": "sb1:booking:882d11bc:choose-date:r0c0"
+                },
+                {
+                  "type": "callback",
+                  "text": "06.03 (пт)",
+                  "payload": "sb1:booking:882d11bc:choose-date:r0c1"
+                }
+              ]
+            ]
+          }
+        ],
+        "answers": [
+          {
+            "notification": "✅"
+          }
+        ],
+        "session": {
+          "scenario": "booking",
+          "node": "start",
+          "waiting": "choose-date",
+          "vars": {
+            "masterId": "anna",
+            "serviceId": "haircut"
+          },
+          "steps": 6,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": [
+            [
+              {
+                "text": "05.03 (чт)",
+                "goto": null,
+                "saves": {
+                  "date": "2026-03-05"
+                }
+              },
+              {
+                "text": "06.03 (пт)",
+                "goto": null,
+                "saves": {
+                  "date": "2026-03-06"
+                }
+              }
+            ]
+          ]
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "первый мастер (save masterId) → choose-date, динамический source booking/dates"
+    },
+    {
+      "id": 5,
+      "do": {
+        "row": 0,
+        "col": 0,
+        "payload": "sb1:booking:882d11bc:choose-date:r0c0",
+        "kind": "press"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "\uD83D\uDCC5 2026-03-05 — свободные окна (UTC+3):",
+            "keyboard": [
+              [
+                {
+                  "type": "callback",
+                  "text": "\uD83D\uDD52 10:00",
+                  "payload": "sb1:booking:882d11bc:choose-slot:r0c0"
+                },
+                {
+                  "type": "callback",
+                  "text": "\uD83D\uDD52 11:30",
+                  "payload": "sb1:booking:882d11bc:choose-slot:r0c1"
+                }
+              ],
+              [
+                {
+                  "type": "callback",
+                  "text": "⬅️ Другой день",
+                  "payload": "sb1:booking:882d11bc:choose-slot:r1c0"
+                }
+              ]
+            ]
+          }
+        ],
+        "answers": [
+          {
+            "notification": "✅"
+          }
+        ],
+        "session": {
+          "scenario": "booking",
+          "node": "start",
+          "waiting": "choose-slot",
+          "vars": {
+            "date": "2026-03-05",
+            "masterId": "anna",
+            "serviceId": "haircut"
+          },
+          "steps": 7,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": [
+            [
+              {
+                "text": "\uD83D\uDD52 10:00",
+                "goto": null,
+                "saves": {
+                  "date": "2026-03-05",
+                  "time": "10:00",
+                  "slotUnix": "1772694000"
+                }
+              },
+              {
+                "text": "\uD83D\uDD52 11:30",
+                "goto": null,
+                "saves": {
+                  "date": "2026-03-05",
+                  "time": "11:30",
+                  "slotUnix": "1772699400"
+                }
+              }
+            ],
+            [
+              {
+                "text": "⬅️ Другой день",
+                "goto": "choose-date",
+                "saves": null
+              }
+            ]
+          ]
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "первая дата (save date) → choose-slot, динамические slots"
+    },
+    {
+      "id": 6,
+      "do": {
+        "row": 1,
+        "col": 0,
+        "payload": "sb1:booking:882d11bc:choose-slot:r1c0",
+        "kind": "press"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Когда удобно? (мастер anna)",
+            "keyboard": [
+              [
+                {
+                  "type": "callback",
+                  "text": "05.03 (чт)",
+                  "payload": "sb1:booking:882d11bc:choose-date:r0c0"
+                },
+                {
+                  "type": "callback",
+                  "text": "06.03 (пт)",
+                  "payload": "sb1:booking:882d11bc:choose-date:r0c1"
+                }
+              ]
+            ]
+          }
+        ],
+        "answers": [
+          {
+            "notification": "✅"
+          }
+        ],
+        "session": {
+          "scenario": "booking",
+          "node": "start",
+          "waiting": "choose-date",
+          "vars": {
+            "date": "2026-03-05",
+            "masterId": "anna",
+            "serviceId": "haircut"
+          },
+          "steps": 8,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": [
+            [
+              {
+                "text": "05.03 (чт)",
+                "goto": null,
+                "saves": {
+                  "date": "2026-03-05"
+                }
+              },
+              {
+                "text": "06.03 (пт)",
+                "goto": null,
+                "saves": {
+                  "date": "2026-03-06"
+                }
+              }
+            ]
+          ]
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "rowsTail «⬅️ Другой день» (второй ряд) → choose-date"
+    },
+    {
+      "id": 7,
+      "do": {
+        "row": 0,
+        "col": 1,
+        "payload": "sb1:booking:882d11bc:choose-date:r0c1",
+        "kind": "press"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "В этот день свободных окон нет \uD83D\uDE4F Выберите другое:"
+          },
+          {
+            "text": "Когда удобно? (мастер anna)",
+            "keyboard": [
+              [
+                {
+                  "type": "callback",
+                  "text": "05.03 (чт)",
+                  "payload": "sb1:booking:882d11bc:choose-date:r0c0"
+                },
+                {
+                  "type": "callback",
+                  "text": "06.03 (пт)",
+                  "payload": "sb1:booking:882d11bc:choose-date:r0c1"
+                }
+              ]
+            ]
+          }
+        ],
+        "answers": [
+          {
+            "notification": "✅"
+          }
+        ],
+        "session": {
+          "scenario": "booking",
+          "node": "start",
+          "waiting": "choose-date",
+          "vars": {
+            "date": "2026-03-06",
+            "masterId": "anna",
+            "serviceId": "haircut"
+          },
+          "steps": 11,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": [
+            [
+              {
+                "text": "05.03 (чт)",
+                "goto": null,
+                "saves": {
+                  "date": "2026-03-05"
+                }
+              },
+              {
+                "text": "06.03 (пт)",
+                "goto": null,
+                "saves": {
+                  "date": "2026-03-06"
+                }
+              }
+            ]
+          ]
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "вторая дата, у неё нет свободных окон → onEmpty → no-slots → choose-date"
+    },
+    {
+      "id": 8,
+      "do": {
+        "row": 0,
+        "col": 0,
+        "payload": "sb1:booking:882d11bc:choose-date:r0c0",
+        "kind": "press"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "\uD83D\uDCC5 2026-03-05 — свободные окна (UTC+3):",
+            "keyboard": [
+              [
+                {
+                  "type": "callback",
+                  "text": "\uD83D\uDD52 10:00",
+                  "payload": "sb1:booking:882d11bc:choose-slot:r0c0"
+                },
+                {
+                  "type": "callback",
+                  "text": "\uD83D\uDD52 11:30",
+                  "payload": "sb1:booking:882d11bc:choose-slot:r0c1"
+                }
+              ],
+              [
+                {
+                  "type": "callback",
+                  "text": "⬅️ Другой день",
+                  "payload": "sb1:booking:882d11bc:choose-slot:r1c0"
+                }
+              ]
+            ]
+          }
+        ],
+        "answers": [
+          {
+            "notification": "✅"
+          }
+        ],
+        "session": {
+          "scenario": "booking",
+          "node": "start",
+          "waiting": "choose-slot",
+          "vars": {
+            "date": "2026-03-05",
+            "masterId": "anna",
+            "serviceId": "haircut"
+          },
+          "steps": 12,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": [
+            [
+              {
+                "text": "\uD83D\uDD52 10:00",
+                "goto": null,
+                "saves": {
+                  "date": "2026-03-05",
+                  "time": "10:00",
+                  "slotUnix": "1772694000"
+                }
+              },
+              {
+                "text": "\uD83D\uDD52 11:30",
+                "goto": null,
+                "saves": {
+                  "date": "2026-03-05",
+                  "time": "11:30",
+                  "slotUnix": "1772699400"
+                }
+              }
+            ],
+            [
+              {
+                "text": "⬅️ Другой день",
+                "goto": "choose-date",
+                "saves": null
+              }
+            ]
+          ]
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "снова первая дата → choose-slot со слотами"
+    },
+    {
+      "id": 9,
+      "do": {
+        "row": 0,
+        "col": 0,
+        "payload": "sb1:booking:882d11bc:choose-slot:r0c0",
+        "kind": "press"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "\uD83D\uDC88 Барбершоп «Топор» — проверьте запись\n\nhaircut · мастер anna\n\uD83D\uDCC5 2026-03-05 в 10:00\n\nВсё верно?",
+            "keyboard": [
+              [
+                {
+                  "type": "callback",
+                  "text": "✅ Подтвердить запись",
+                  "payload": "sb1:booking:882d11bc:confirm-booking:r0c0"
+                }
+              ],
+              [
+                {
+                  "type": "callback",
+                  "text": "⬅️ Другое время",
+                  "payload": "sb1:booking:882d11bc:confirm-booking:r1c0"
+                }
+              ]
+            ]
+          }
+        ],
+        "answers": [
+          {
+            "notification": "✅"
+          }
+        ],
+        "session": {
+          "scenario": "booking",
+          "node": "start",
+          "waiting": "confirm-booking",
+          "vars": {
+            "date": "2026-03-05",
+            "masterId": "anna",
+            "serviceId": "haircut",
+            "slotUnix": "1772694000",
+            "time": "10:00"
+          },
+          "steps": 13,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": [
+            [
+              {
+                "text": "✅ Подтвердить запись",
+                "goto": "save-booking",
+                "saves": null
+              }
+            ],
+            [
+              {
+                "text": "⬅️ Другое время",
+                "goto": "choose-slot",
+                "saves": null
+              }
+            ]
+          ]
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "первый слот (save date/time/slotUnix) → confirm-booking"
+    },
+    {
+      "id": 10,
+      "do": {
+        "row": 0,
+        "col": 0,
+        "payload": "sb1:booking:882d11bc:confirm-booking:r0c0",
+        "kind": "press"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Как вас зовут?"
+          }
+        ],
+        "answers": [
+          {
+            "notification": "✅"
+          }
+        ],
+        "session": {
+          "scenario": "booking",
+          "node": "start",
+          "waiting": "ask-name",
+          "vars": {
+            "date": "2026-03-05",
+            "masterId": "anna",
+            "recordId": "<recordId:1>",
+            "recordId.remindAtUnix": "1772607600",
+            "serviceId": "haircut",
+            "slotUnix": "1772694000",
+            "time": "10:00"
+          },
+          "steps": 16,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": []
+        },
+        "records": [
+          {
+            "id": "<recordId:1>",
+            "scenario": "booking",
+            "target": "booking",
+            "userId": "777",
+            "tsUnix": 1772625600,
+            "fields": {
+              "master": "anna",
+              "remindOffsetHours": "24",
+              "service": "haircut",
+              "startUnix": "1772694000"
+            }
+          }
+        ],
+        "reminders": []
+      },
+      "note": "«✅ Подтвердить запись» → save-booking (record target=booking, Guid маскируется)"
+    },
+    {
+      "id": 11,
+      "do": {
+        "text": "Иван",
+        "kind": "text"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Нужен телефон: на него придёт напоминание. Нажмите кнопку — MAX подставит номер из профиля.",
+            "keyboard": [
+              [
+                {
+                  "type": "request_contact",
+                  "text": "\uD83D\uDCF1 Поделиться телефоном"
+                }
+              ]
+            ]
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "booking",
+          "node": "start",
+          "waiting": "ask-phone",
+          "vars": {
+            "customerName": "Иван",
+            "date": "2026-03-05",
+            "masterId": "anna",
+            "recordId": "<recordId:1>",
+            "recordId.remindAtUnix": "1772607600",
+            "serviceId": "haircut",
+            "slotUnix": "1772694000",
+            "time": "10:00"
+          },
+          "steps": 17,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": 1772626200,
+          "layout": []
+        },
+        "records": [
+          {
+            "id": "<recordId:1>",
+            "scenario": "booking",
+            "target": "booking",
+            "userId": "777",
+            "tsUnix": 1772625600,
+            "fields": {
+              "master": "anna",
+              "remindOffsetHours": "24",
+              "service": "haircut",
+              "startUnix": "1772694000"
+            }
+          }
+        ],
+        "reminders": []
+      },
+      "note": "condition is-returning: visitsCount никто не пишет → else → ask-name; валидный ответ"
+    },
+    {
+      "id": 12,
+      "do": {
+        "attachment": {
+          "vcf_info": "BEGIN:VCARD\r\nTEL;TYPE=cell:+79001234567\r\nEND:VCARD",
+          "max_info": {
+            "name": "Иван Петров",
+            "phones": [
+              "+79001234567"
+            ]
+          }
+        },
+        "kind": "contact"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "⏳ Заявка отправлена! Мастер подтвердит, и мы напомним о визите."
+          }
+        ],
+        "answers": [],
+        "session": null,
+        "records": [
+          {
+            "id": "<recordId:1>",
+            "scenario": "booking",
+            "target": "booking",
+            "userId": "777",
+            "tsUnix": 1772625600,
+            "fields": {
+              "master": "anna",
+              "remindOffsetHours": "24",
+              "service": "haircut",
+              "startUnix": "1772694000"
+            }
+          }
+        ],
+        "reminders": [
+          {
+            "key": "booking:scn:user:777:remind-day-before",
+            "userId": "777",
+            "scenario": "booking",
+            "hash": "882d11bc452a5435facce37a6d580129b69ff770f46eeb106841541a427bec47",
+            "nodeId": "remind-day-before",
+            "text": "⏰ Завтра запись в Барбершоп «Топор» (haircut, мастер anna). Перенести/отменить — /start",
+            "then": null,
+            "dueUnix": 1772607600,
+            "sent": false
+          }
+        ]
+      },
+      "note": "capture: карточка контакта (max_info) → saveTo.phone → success-исход next (§7.6/t23)"
+    },
+    {
+      "id": 13,
+      "do": {
+        "advanceSeconds": 60,
+        "kind": "scan"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "⏰ Завтра запись в Барбершоп «Топор» (haircut, мастер anna). Перенести/отменить — /start"
+          }
+        ],
+        "answers": [],
+        "session": null,
+        "records": [
+          {
+            "id": "<recordId:1>",
+            "scenario": "booking",
+            "target": "booking",
+            "userId": "777",
+            "tsUnix": 1772625600,
+            "fields": {
+              "master": "anna",
+              "remindOffsetHours": "24",
+              "service": "haircut",
+              "startUnix": "1772694000"
+            }
+          }
+        ],
+        "reminders": [
+          {
+            "key": "booking:scn:user:777:remind-day-before",
+            "userId": "777",
+            "scenario": "booking",
+            "hash": "882d11bc452a5435facce37a6d580129b69ff770f46eeb106841541a427bec47",
+            "nodeId": "remind-day-before",
+            "text": "⏰ Завтра запись в Барбершоп «Топор» (haircut, мастер anna). Перенести/отменить — /start",
+            "then": null,
+            "dueUnix": 1772607600,
+            "sent": true
+          }
+        ]
+      },
+      "note": "reminder due = slotUnix − 24 ч уже наступил относительно часов движка → доставка (then=null, resumed нет)"
+    }
+  ]
+}

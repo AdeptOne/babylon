@@ -1,0 +1,507 @@
+{
+  "traceFormat": "maxbotkit-golden-trace/1",
+  "title": "payload-protocol",
+  "note": "Payload-протокол §6: sb1:<scenarioId>:<snapshotHash8>:<nodeId>:r<row>c<col>. Движок не доверяет payload'ам из файла и генерирует их сам; сверка — сценарий + hash8 + узел + индекс в layout сессии. Любое расхождение → тост «Кнопка устарела — напишите /start \uD83D\uDE42», сессия не трогается.",
+  "generatedBy": "tests/MaxBotKit.Tests/Scenarios/ScenarioGoldenTraceTests.cs (MAXBOTKIT_GOLDEN=1 dotnet test)",
+  "engine": {
+    "assembly": "1.1.0.0",
+    "dslSchemaVersion": 1,
+    "maxStepsDefault": 40,
+    "maxHopsDefault": 10,
+    "sessionTtlMinutesDefault": 60,
+    "maxQuestionRetries": 3,
+    "maxCaptureTextRetries": 2
+  },
+  "clock": {
+    "kind": "MutableTimeProvider (fixed)",
+    "startUtc": "2026-03-04T12:00:00Z",
+    "startUnix": 1772625600,
+    "note": "sys.now.date в трассируемых сценариях не используется: он строится из реального DateTime.UtcNow, а не из TimeProvider (ScenarioTextRenderer.BuildSysVars)."
+  },
+  "user": {
+    "id": "777",
+    "name": "Тест",
+    "sessionKey": "scn:user:777"
+  },
+  "bookingFixture": {
+    "masters": [
+      {
+        "id": "anna",
+        "name": "Анна"
+      },
+      {
+        "id": "pavel",
+        "name": "Павел"
+      }
+    ],
+    "dates": [
+      "2026-03-05",
+      "2026-03-06"
+    ],
+    "slots": {
+      "2026-03-05": [
+        {
+          "date": "2026-03-05",
+          "time": "10:00",
+          "startUnix": 1772694000
+        },
+        {
+          "date": "2026-03-05",
+          "time": "11:30",
+          "startUnix": 1772699400
+        }
+      ],
+      "2026-03-06": []
+    },
+    "buttonLabelFormat": "\uD83D\uDC64 {name} · дата dd.MM (ddd) для прошедших дат, Сегодня/Завтра — иначе"
+  },
+  "masks": {
+    "recordId": "<recordId:N> — Guid.NewGuid() встроенного booking-sink, алиас по первому появлению",
+    "utcToday": "<utc-today> — маска sys.now.date и любой сегодняшней даты",
+    "notMasked": "recordId.remindAtUnix, dueUnix, ключи напоминаний и hash8 в payload — это зеркало обязано вычислить само"
+  },
+  "snapshot": {
+    "scenario": "payloads",
+    "hash": "4b4a0ac458ae8387293f259a23b1c5ed60d03c44e603dbe78303acb7d6c4f933",
+    "hash8": "4b4a0ac4",
+    "payloadTemplate": "sb1:payloads:<hash8>:<nodeId>:r<row>c<col>"
+  },
+  "scenario": {
+    "schemaVersion": 1,
+    "id": "payloads",
+    "name": "Payload protocol",
+    "entry": "start",
+    "nodes": [
+      {
+        "id": "start",
+        "type": "start",
+        "next": "menu"
+      },
+      {
+        "id": "menu",
+        "type": "menu",
+        "text": "Выберите",
+        "rows": [
+          [
+            {
+              "text": "A",
+              "goto": "a",
+              "save": {
+                "var": "choice",
+                "value": "a"
+              }
+            },
+            {
+              "text": "B",
+              "goto": "b"
+            }
+          ],
+          [
+            {
+              "text": "C",
+              "goto": "c"
+            }
+          ]
+        ]
+      },
+      {
+        "id": "a",
+        "type": "message",
+        "text": "выбрано {{choice}}",
+        "next": "menu"
+      },
+      {
+        "id": "b",
+        "type": "message",
+        "text": "B",
+        "next": "menu"
+      },
+      {
+        "id": "c",
+        "type": "end",
+        "text": "C"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": 1,
+      "do": {
+        "kind": "start"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Выберите",
+            "keyboard": [
+              [
+                {
+                  "type": "callback",
+                  "text": "A",
+                  "payload": "sb1:payloads:4b4a0ac4:menu:r0c0"
+                },
+                {
+                  "type": "callback",
+                  "text": "B",
+                  "payload": "sb1:payloads:4b4a0ac4:menu:r0c1"
+                }
+              ],
+              [
+                {
+                  "type": "callback",
+                  "text": "C",
+                  "payload": "sb1:payloads:4b4a0ac4:menu:r1c0"
+                }
+              ]
+            ]
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "payloads",
+          "node": "start",
+          "waiting": "menu",
+          "vars": {},
+          "steps": 2,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": [
+            [
+              {
+                "text": "A",
+                "goto": "a",
+                "saves": {
+                  "choice": "a"
+                }
+              },
+              {
+                "text": "B",
+                "goto": "b",
+                "saves": null
+              }
+            ],
+            [
+              {
+                "text": "C",
+                "goto": "c",
+                "saves": null
+              }
+            ]
+          ]
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "payload движок генерирует сам: sb1:payloads:<hash8>:menu:r<row>c<col>"
+    },
+    {
+      "id": 2,
+      "do": {
+        "row": 0,
+        "col": 0,
+        "payload": "sb1:payloads:4b4a0ac4:menu:r0c0",
+        "kind": "press"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "выбрано a"
+          },
+          {
+            "text": "Выберите",
+            "keyboard": [
+              [
+                {
+                  "type": "callback",
+                  "text": "A",
+                  "payload": "sb1:payloads:4b4a0ac4:menu:r0c0"
+                },
+                {
+                  "type": "callback",
+                  "text": "B",
+                  "payload": "sb1:payloads:4b4a0ac4:menu:r0c1"
+                }
+              ],
+              [
+                {
+                  "type": "callback",
+                  "text": "C",
+                  "payload": "sb1:payloads:4b4a0ac4:menu:r1c0"
+                }
+              ]
+            ]
+          }
+        ],
+        "answers": [
+          {
+            "notification": "✅"
+          }
+        ],
+        "session": {
+          "scenario": "payloads",
+          "node": "start",
+          "waiting": "menu",
+          "vars": {
+            "choice": "a"
+          },
+          "steps": 4,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": [
+            [
+              {
+                "text": "A",
+                "goto": "a",
+                "saves": {
+                  "choice": "a"
+                }
+              },
+              {
+                "text": "B",
+                "goto": "b",
+                "saves": null
+              }
+            ],
+            [
+              {
+                "text": "C",
+                "goto": "c",
+                "saves": null
+              }
+            ]
+          ]
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "r0c0 → a (save choice=a) → снова menu"
+    },
+    {
+      "id": 3,
+      "do": {
+        "kind": "raw"
+      },
+      "expect": {
+        "sent": [],
+        "answers": [],
+        "session": {
+          "scenario": "payloads",
+          "node": "start",
+          "waiting": "menu",
+          "vars": {
+            "choice": "a"
+          },
+          "steps": 4,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": [
+            [
+              {
+                "text": "A",
+                "goto": "a",
+                "saves": {
+                  "choice": "a"
+                }
+              },
+              {
+                "text": "B",
+                "goto": "b",
+                "saves": null
+              }
+            ],
+            [
+              {
+                "text": "C",
+                "goto": "c",
+                "saves": null
+              }
+            ]
+          ]
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "чужая кнопка (префикс не sb1:) — движок молчит: ни тоста, ни сообщений"
+    },
+    {
+      "id": 4,
+      "do": {
+        "kind": "raw"
+      },
+      "expect": {
+        "sent": [],
+        "answers": [],
+        "session": {
+          "scenario": "payloads",
+          "node": "start",
+          "waiting": "menu",
+          "vars": {
+            "choice": "a"
+          },
+          "steps": 4,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": [
+            [
+              {
+                "text": "A",
+                "goto": "a",
+                "saves": {
+                  "choice": "a"
+                }
+              },
+              {
+                "text": "B",
+                "goto": "b",
+                "saves": null
+              }
+            ],
+            [
+              {
+                "text": "C",
+                "goto": "c",
+                "saves": null
+              }
+            ]
+          ]
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "битый payload (меньше 4 частей) — тоже мимо движка"
+    },
+    {
+      "id": 5,
+      "do": {
+        "kind": "raw"
+      },
+      "expect": {
+        "sent": [],
+        "answers": [
+          {
+            "notification": "Кнопка устарела — напишите /start \uD83D\uDE42"
+          }
+        ],
+        "session": {
+          "scenario": "payloads",
+          "node": "start",
+          "waiting": "menu",
+          "vars": {
+            "choice": "a"
+          },
+          "steps": 4,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": [
+            [
+              {
+                "text": "A",
+                "goto": "a",
+                "saves": {
+                  "choice": "a"
+                }
+              },
+              {
+                "text": "B",
+                "goto": "b",
+                "saves": null
+              }
+            ],
+            [
+              {
+                "text": "C",
+                "goto": "c",
+                "saves": null
+              }
+            ]
+          ]
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "stale: чужой hash8 → тост «Кнопка устарела…», сессия цела (layout сохранён)"
+    },
+    {
+      "id": 6,
+      "do": {
+        "kind": "raw"
+      },
+      "expect": {
+        "sent": [],
+        "answers": [
+          {
+            "notification": "Кнопка устарела — напишите /start \uD83D\uDE42"
+          }
+        ],
+        "session": {
+          "scenario": "payloads",
+          "node": "start",
+          "waiting": "menu",
+          "vars": {
+            "choice": "a"
+          },
+          "steps": 4,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": [
+            [
+              {
+                "text": "A",
+                "goto": "a",
+                "saves": {
+                  "choice": "a"
+                }
+              },
+              {
+                "text": "B",
+                "goto": "b",
+                "saves": null
+              }
+            ],
+            [
+              {
+                "text": "C",
+                "goto": "c",
+                "saves": null
+              }
+            ]
+          ]
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "stale: верный hash8, но payload другого узла → тот же тост"
+    },
+    {
+      "id": 7,
+      "do": {
+        "row": 1,
+        "col": 0,
+        "payload": "sb1:payloads:4b4a0ac4:menu:r1c0",
+        "kind": "press"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "C"
+          }
+        ],
+        "answers": [
+          {
+            "notification": "✅"
+          }
+        ],
+        "session": null,
+        "records": [],
+        "reminders": []
+      },
+      "note": "после stale-попыток настоящая кнопка работает как обычно → c (end)"
+    }
+  ]
+}

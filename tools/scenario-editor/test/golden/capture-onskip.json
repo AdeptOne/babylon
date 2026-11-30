@@ -1,0 +1,257 @@
+{
+  "traceFormat": "maxbotkit-golden-trace/1",
+  "title": "capture-onskip",
+  "note": "capture с onSkip: текст уводит по onSkip сразу, success-исход next (§7.6, t23) срабатывает только по карточке контакта. Парсер контакта терпит и обёртку payload, и max_info/vcf_info.",
+  "generatedBy": "tests/MaxBotKit.Tests/Scenarios/ScenarioGoldenTraceTests.cs (MAXBOTKIT_GOLDEN=1 dotnet test)",
+  "engine": {
+    "assembly": "1.1.0.0",
+    "dslSchemaVersion": 1,
+    "maxStepsDefault": 40,
+    "maxHopsDefault": 10,
+    "sessionTtlMinutesDefault": 60,
+    "maxQuestionRetries": 3,
+    "maxCaptureTextRetries": 2
+  },
+  "clock": {
+    "kind": "MutableTimeProvider (fixed)",
+    "startUtc": "2026-03-04T12:00:00Z",
+    "startUnix": 1772625600,
+    "note": "sys.now.date в трассируемых сценариях не используется: он строится из реального DateTime.UtcNow, а не из TimeProvider (ScenarioTextRenderer.BuildSysVars)."
+  },
+  "user": {
+    "id": "777",
+    "name": "Тест",
+    "sessionKey": "scn:user:777"
+  },
+  "bookingFixture": {
+    "masters": [
+      {
+        "id": "anna",
+        "name": "Анна"
+      },
+      {
+        "id": "pavel",
+        "name": "Павел"
+      }
+    ],
+    "dates": [
+      "2026-03-05",
+      "2026-03-06"
+    ],
+    "slots": {
+      "2026-03-05": [
+        {
+          "date": "2026-03-05",
+          "time": "10:00",
+          "startUnix": 1772694000
+        },
+        {
+          "date": "2026-03-05",
+          "time": "11:30",
+          "startUnix": 1772699400
+        }
+      ],
+      "2026-03-06": []
+    },
+    "buttonLabelFormat": "\uD83D\uDC64 {name} · дата dd.MM (ddd) для прошедших дат, Сегодня/Завтра — иначе"
+  },
+  "masks": {
+    "recordId": "<recordId:N> — Guid.NewGuid() встроенного booking-sink, алиас по первому появлению",
+    "utcToday": "<utc-today> — маска sys.now.date и любой сегодняшней даты",
+    "notMasked": "recordId.remindAtUnix, dueUnix, ключи напоминаний и hash8 в payload — это зеркало обязано вычислить само"
+  },
+  "snapshot": {
+    "scenario": "cap-skip",
+    "hash": "78bcc3d6744d5e1e7604ac5bd16835554fcf1c6c317e9c0591c72b2453666e4f",
+    "hash8": "78bcc3d6",
+    "payloadTemplate": "sb1:cap-skip:<hash8>:<nodeId>:r<row>c<col>"
+  },
+  "scenario": {
+    "schemaVersion": 1,
+    "id": "cap-skip",
+    "name": "Capture with onSkip",
+    "entry": "start",
+    "nodes": [
+      {
+        "id": "start",
+        "type": "start",
+        "next": "ask-phone"
+      },
+      {
+        "id": "ask-phone",
+        "type": "capture",
+        "kind": "contact",
+        "text": "Нужен телефон",
+        "buttonText": "\uD83D\uDCF1 Поделиться телефоном",
+        "saveTo": {
+          "phone": "phone",
+          "name": "contactName"
+        },
+        "next": "thanks",
+        "onSkip": "manual"
+      },
+      {
+        "id": "manual",
+        "type": "question",
+        "text": "Тогда напишите телефон текстом",
+        "saveTo": "phone",
+        "validate": {
+          "type": "phone"
+        },
+        "retryText": "Не похоже на телефон",
+        "next": "thanks"
+      },
+      {
+        "id": "thanks",
+        "type": "end",
+        "text": "Записали: {{phone}} ({{contactName}})"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": 1,
+      "do": {
+        "kind": "start"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Нужен телефон",
+            "keyboard": [
+              [
+                {
+                  "type": "request_contact",
+                  "text": "\uD83D\uDCF1 Поделиться телефоном"
+                }
+              ]
+            ]
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "cap-skip",
+          "node": "start",
+          "waiting": "ask-phone",
+          "vars": {},
+          "steps": 2,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": []
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "capture ждёт карточку: keyboard из 1 action-кнопки request_contact"
+    },
+    {
+      "id": 2,
+      "do": {
+        "text": "напишу сам",
+        "kind": "text"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Тогда напишите телефон текстом"
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "cap-skip",
+          "node": "start",
+          "waiting": "manual",
+          "vars": {},
+          "steps": 3,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": []
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "любой текст → немедленный onSkip (waiting снимается, captureDue гасится); contactName не заполнен → пустая подстановка §4"
+    },
+    {
+      "id": 3,
+      "do": {
+        "text": "89001234567",
+        "kind": "text"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Записали: +79001234567 ()"
+          }
+        ],
+        "answers": [],
+        "session": null,
+        "records": [],
+        "reminders": []
+      },
+      "note": "валидный телефон в question → thanks (end), сессия закрыта"
+    },
+    {
+      "id": 4,
+      "do": {
+        "kind": "raw"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Нужен телефон",
+            "keyboard": [
+              [
+                {
+                  "type": "request_contact",
+                  "text": "\uD83D\uDCF1 Поделиться телефоном"
+                }
+              ]
+            ]
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "cap-skip",
+          "node": "start",
+          "waiting": "ask-phone",
+          "vars": {},
+          "steps": 2,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": []
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "перезапуск: /start → снова capture"
+    },
+    {
+      "id": 5,
+      "do": {
+        "attachment": {
+          "payload": {
+            "name": "Пётр",
+            "phone": "+79007654321"
+          }
+        },
+        "kind": "contact"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Записали: +79007654321 (Пётр)"
+          }
+        ],
+        "answers": [],
+        "session": null,
+        "records": [],
+        "reminders": []
+      },
+      "note": "карточка контакта в плоской форме (payload{name,phone}) → success-исход next → thanks"
+    }
+  ]
+}

@@ -1,0 +1,205 @@
+{
+  "traceFormat": "maxbotkit-golden-trace/1",
+  "title": "capture-timeout",
+  "note": "capture.timeoutMinutes обрабатывается тем же сканом, что и напоминания: истёкший captureDue → переход по onTimeout, таймер срабатывает ровно один раз.",
+  "generatedBy": "tests/MaxBotKit.Tests/Scenarios/ScenarioGoldenTraceTests.cs (MAXBOTKIT_GOLDEN=1 dotnet test)",
+  "engine": {
+    "assembly": "1.1.0.0",
+    "dslSchemaVersion": 1,
+    "maxStepsDefault": 40,
+    "maxHopsDefault": 10,
+    "sessionTtlMinutesDefault": 60,
+    "maxQuestionRetries": 3,
+    "maxCaptureTextRetries": 2
+  },
+  "clock": {
+    "kind": "MutableTimeProvider (fixed)",
+    "startUtc": "2026-03-04T12:00:00Z",
+    "startUnix": 1772625600,
+    "note": "sys.now.date в трассируемых сценариях не используется: он строится из реального DateTime.UtcNow, а не из TimeProvider (ScenarioTextRenderer.BuildSysVars)."
+  },
+  "user": {
+    "id": "777",
+    "name": "Тест",
+    "sessionKey": "scn:user:777"
+  },
+  "bookingFixture": {
+    "masters": [
+      {
+        "id": "anna",
+        "name": "Анна"
+      },
+      {
+        "id": "pavel",
+        "name": "Павел"
+      }
+    ],
+    "dates": [
+      "2026-03-05",
+      "2026-03-06"
+    ],
+    "slots": {
+      "2026-03-05": [
+        {
+          "date": "2026-03-05",
+          "time": "10:00",
+          "startUnix": 1772694000
+        },
+        {
+          "date": "2026-03-05",
+          "time": "11:30",
+          "startUnix": 1772699400
+        }
+      ],
+      "2026-03-06": []
+    },
+    "buttonLabelFormat": "\uD83D\uDC64 {name} · дата dd.MM (ddd) для прошедших дат, Сегодня/Завтра — иначе"
+  },
+  "masks": {
+    "recordId": "<recordId:N> — Guid.NewGuid() встроенного booking-sink, алиас по первому появлению",
+    "utcToday": "<utc-today> — маска sys.now.date и любой сегодняшней даты",
+    "notMasked": "recordId.remindAtUnix, dueUnix, ключи напоминаний и hash8 в payload — это зеркало обязано вычислить само"
+  },
+  "snapshot": {
+    "scenario": "cap-timeout",
+    "hash": "da3514ad0a3377d785985b4d8a96a797829aa83fba12abdb09212d60b206a90d",
+    "hash8": "da3514ad",
+    "payloadTemplate": "sb1:cap-timeout:<hash8>:<nodeId>:r<row>c<col>"
+  },
+  "scenario": {
+    "schemaVersion": 1,
+    "id": "cap-timeout",
+    "name": "Capture timeout",
+    "entry": "start",
+    "limits": {
+      "sessionTtlMinutes": 120
+    },
+    "nodes": [
+      {
+        "id": "start",
+        "type": "start",
+        "next": "ask-phone"
+      },
+      {
+        "id": "ask-phone",
+        "type": "capture",
+        "kind": "contact",
+        "text": "Нужен телефон",
+        "buttonText": "\uD83D\uDCF1 Поделиться",
+        "saveTo": {
+          "phone": "phone"
+        },
+        "next": "done",
+        "timeoutMinutes": 10,
+        "onTimeout": "late"
+      },
+      {
+        "id": "late",
+        "type": "end",
+        "text": "Время вышло — напишите /start"
+      },
+      {
+        "id": "done",
+        "type": "end",
+        "text": "Спасибо, {{phone}}"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": 1,
+      "do": {
+        "kind": "start"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Нужен телефон",
+            "keyboard": [
+              [
+                {
+                  "type": "request_contact",
+                  "text": "\uD83D\uDCF1 Поделиться"
+                }
+              ]
+            ]
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "cap-timeout",
+          "node": "start",
+          "waiting": "ask-phone",
+          "vars": {},
+          "steps": 2,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": 1772626200,
+          "layout": []
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "captureDue = now + 10 мин попадает в сессию"
+    },
+    {
+      "id": 2,
+      "do": {
+        "advanceSeconds": 540,
+        "kind": "scan"
+      },
+      "expect": {
+        "sent": [],
+        "answers": [],
+        "session": {
+          "scenario": "cap-timeout",
+          "node": "start",
+          "waiting": "ask-phone",
+          "vars": {},
+          "steps": 2,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": 1772626200,
+          "layout": []
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "9 минут — ещё не таймаут, скан молчит"
+    },
+    {
+      "id": 3,
+      "do": {
+        "advanceSeconds": 120,
+        "kind": "scan"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Время вышло — напишите /start"
+          }
+        ],
+        "answers": [],
+        "session": null,
+        "records": [],
+        "reminders": []
+      },
+      "note": "ещё 2 минуты → captureDue прошёл → onTimeout (late, end), таймер извлечён"
+    },
+    {
+      "id": 4,
+      "do": {
+        "advanceSeconds": 60,
+        "kind": "scan"
+      },
+      "expect": {
+        "sent": [],
+        "answers": [],
+        "session": null,
+        "records": [],
+        "reminders": []
+      },
+      "note": "повторный скан — сессии и таймера уже нет, тихо"
+    }
+  ]
+}

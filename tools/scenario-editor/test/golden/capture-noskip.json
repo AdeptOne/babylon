@@ -1,0 +1,212 @@
+{
+  "traceFormat": "maxbotkit-golden-trace/1",
+  "title": "capture-noskip",
+  "note": "capture без onSkip: не больше 2 переспросов «Нужен именно контакт — нажмите кнопку \uD83D\uDE4F», затем «Не получилось получить контакт \uD83D\uDE4F /start» и закрытие сессии.",
+  "generatedBy": "tests/MaxBotKit.Tests/Scenarios/ScenarioGoldenTraceTests.cs (MAXBOTKIT_GOLDEN=1 dotnet test)",
+  "engine": {
+    "assembly": "1.1.0.0",
+    "dslSchemaVersion": 1,
+    "maxStepsDefault": 40,
+    "maxHopsDefault": 10,
+    "sessionTtlMinutesDefault": 60,
+    "maxQuestionRetries": 3,
+    "maxCaptureTextRetries": 2
+  },
+  "clock": {
+    "kind": "MutableTimeProvider (fixed)",
+    "startUtc": "2026-03-04T12:00:00Z",
+    "startUnix": 1772625600,
+    "note": "sys.now.date в трассируемых сценариях не используется: он строится из реального DateTime.UtcNow, а не из TimeProvider (ScenarioTextRenderer.BuildSysVars)."
+  },
+  "user": {
+    "id": "777",
+    "name": "Тест",
+    "sessionKey": "scn:user:777"
+  },
+  "bookingFixture": {
+    "masters": [
+      {
+        "id": "anna",
+        "name": "Анна"
+      },
+      {
+        "id": "pavel",
+        "name": "Павел"
+      }
+    ],
+    "dates": [
+      "2026-03-05",
+      "2026-03-06"
+    ],
+    "slots": {
+      "2026-03-05": [
+        {
+          "date": "2026-03-05",
+          "time": "10:00",
+          "startUnix": 1772694000
+        },
+        {
+          "date": "2026-03-05",
+          "time": "11:30",
+          "startUnix": 1772699400
+        }
+      ],
+      "2026-03-06": []
+    },
+    "buttonLabelFormat": "\uD83D\uDC64 {name} · дата dd.MM (ddd) для прошедших дат, Сегодня/Завтра — иначе"
+  },
+  "masks": {
+    "recordId": "<recordId:N> — Guid.NewGuid() встроенного booking-sink, алиас по первому появлению",
+    "utcToday": "<utc-today> — маска sys.now.date и любой сегодняшней даты",
+    "notMasked": "recordId.remindAtUnix, dueUnix, ключи напоминаний и hash8 в payload — это зеркало обязано вычислить само"
+  },
+  "snapshot": {
+    "scenario": "cap-noskip",
+    "hash": "c158411b0afe593955ebeb0757e9d9bb07d5bf7f3c17cbe710d7d35f0a2b6885",
+    "hash8": "c158411b",
+    "payloadTemplate": "sb1:cap-noskip:<hash8>:<nodeId>:r<row>c<col>"
+  },
+  "scenario": {
+    "schemaVersion": 1,
+    "id": "cap-noskip",
+    "name": "Capture without onSkip",
+    "entry": "start",
+    "nodes": [
+      {
+        "id": "start",
+        "type": "start",
+        "next": "ask-phone"
+      },
+      {
+        "id": "ask-phone",
+        "type": "capture",
+        "kind": "contact",
+        "text": "Нужен телефон",
+        "buttonText": "\uD83D\uDCF1 Поделиться телефоном",
+        "saveTo": {
+          "phone": "phone"
+        },
+        "next": "done"
+      },
+      {
+        "id": "done",
+        "type": "end",
+        "text": "Спасибо, {{phone}}"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": 1,
+      "do": {
+        "kind": "start"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Нужен телефон",
+            "keyboard": [
+              [
+                {
+                  "type": "request_contact",
+                  "text": "\uD83D\uDCF1 Поделиться телефоном"
+                }
+              ]
+            ]
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "cap-noskip",
+          "node": "start",
+          "waiting": "ask-phone",
+          "vars": {},
+          "steps": 2,
+          "retries": 0,
+          "skipRetries": 0,
+          "captureDue": null,
+          "layout": []
+        },
+        "records": [],
+        "reminders": []
+      }
+    },
+    {
+      "id": 2,
+      "do": {
+        "text": "привет",
+        "kind": "text"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Нужен именно контакт — нажмите кнопку \uD83D\uDE4F"
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "cap-noskip",
+          "node": "start",
+          "waiting": "ask-phone",
+          "vars": {},
+          "steps": 2,
+          "retries": 0,
+          "skipRetries": 1,
+          "captureDue": null,
+          "layout": []
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "1-й текст без onSkip → переспрос (skipRetries=1)"
+    },
+    {
+      "id": 3,
+      "do": {
+        "text": "телефон не дам",
+        "kind": "text"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Нужен именно контакт — нажмите кнопку \uD83D\uDE4F"
+          }
+        ],
+        "answers": [],
+        "session": {
+          "scenario": "cap-noskip",
+          "node": "start",
+          "waiting": "ask-phone",
+          "vars": {},
+          "steps": 2,
+          "retries": 0,
+          "skipRetries": 2,
+          "captureDue": null,
+          "layout": []
+        },
+        "records": [],
+        "reminders": []
+      },
+      "note": "2-й текст → переспрос (skipRetries=2)"
+    },
+    {
+      "id": 4,
+      "do": {
+        "text": "ну ок",
+        "kind": "text"
+      },
+      "expect": {
+        "sent": [
+          {
+            "text": "Не получилось получить контакт \uD83D\uDE4F /start"
+          }
+        ],
+        "answers": [],
+        "session": null,
+        "records": [],
+        "reminders": []
+      },
+      "note": "3-й текст > MaxCaptureTextRetries=2 → служебный текст и закрытие сессии"
+    }
+  ]
+}
