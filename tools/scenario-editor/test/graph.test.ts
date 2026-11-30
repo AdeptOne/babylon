@@ -60,9 +60,30 @@ describe("graph: outgoingRefs", () => {
     expect(requireRefs({ id: "m", type: "menu", rows: [[{ text: "A", goto: null }]], onSelect: null })).toEqual([]);
   });
 
+  it("capture: алиас success наряду с next (§7.6, t23) рисует своё ребро", () => {
+    const both = requireRefs({ id: "c", type: "capture", kind: "contact", text: "", buttonText: "", next: "n", success: "s" });
+    expect(both.map((r) => [r.path, r.target]).sort()).toEqual([["next", "n"], ["success", "s"]].sort());
+    const aliasOnly = requireRefs({ id: "c", type: "capture", kind: "contact", text: "", buttonText: "", success: "s" });
+    expect(aliasOnly.map((r) => [r.path, r.target])).toEqual([["success", "s"]]);
+  });
+
   function requireRefs(node: any) {
     return outgoingRefs(node);
   }
+});
+
+describe("graph: reachability via capture success alias", () => {
+  it("узел после success-алиаса достижим (W121 не возникает)", () => {
+    const s = scen(JSON.stringify({
+      ...BASE,
+      nodes: [
+        { id: "start", type: "start", next: "ask" },
+        { id: "ask", type: "capture", kind: "contact", text: "", buttonText: "", success: "ok" },
+        { id: "ok", type: "end" },
+      ],
+    }));
+    expect(reachableFrom(s, "start").has("ok")).toBe(true);
+  });
 });
 
 describe("graph: reachability", () => {

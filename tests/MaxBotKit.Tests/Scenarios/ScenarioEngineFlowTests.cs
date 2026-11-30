@@ -7,18 +7,20 @@ namespace MaxBotKit.Tests;
 /// <summary>Full dialogues through the engine on the fake transport (§5/§6, acceptance D2/D5–D10).</summary>
 public class ScenarioEngineFlowTests
 {
-    // ---- D1: the untouched §11 file loads; the unreachable-reminder gap is W121, not an error.
+    // ---- D1: the untouched §11 file loads without errors (the capture gap was closed by t23:
+    // the spec's ask-phone now carries the success edge `next`, so no W121 remains — D13).
 
     [Fact]
-    public void D1_booking_example_loads_and_flags_the_capture_gap_as_warning()
+    public void D1_booking_example_loads_clean()
     {
         using var h = new ScenarioHarness();
 
         var outcome = h.Load(ScenarioFixtures.BookingOriginal);
 
         Assert.True(outcome.Success, outcome.DiagnosticsText);
-        // Documented spec gap: capture success has no `next`, so the reminder node is unreachable.
-        Assert.Contains(outcome.Warnings, d => d.Code == "W121" && d.NodeId == "remind-day-before");
+        // t23 closed the capture gap: §11 ask-phone has "next": "remind-day-before",
+        // every node is reachable, W121 = 0.
+        Assert.DoesNotContain(outcome.Diagnostics, d => d.Code == "W121");
     }
 
     // ---- D2: end-to-end happy path → record row + reminder due = start − 24 h + ≤7-wide keyboards.
@@ -88,7 +90,7 @@ public class ScenarioEngineFlowTests
 
         await h.Engine.ProcessMessageAsync(ScenarioHarness.ContactUpdate(
             """{ "type": "contact", "payload": { "max_info": { "name": "Иван", "phone": "+79991234567" } } }"""));
-        Assert.Contains("Готово!", h.Api.Last.Text); // done (reminder scheduled before end)
+        Assert.Contains("Заявка отправлена", h.Api.Last.Text); // done (reminder scheduled before end)
 
         var reminders = await ReadRemindersAsync(h);
         var reminder = Assert.Single(reminders);

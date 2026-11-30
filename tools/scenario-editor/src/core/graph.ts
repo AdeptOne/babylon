@@ -26,7 +26,8 @@ function str(v: unknown): string | null {
 }
 
 /** Все исходящие ссылки узла любого типа (§3.3: ссылки только в next/goto/else/onFail/onTimeout/onSkip
- * + редакторные onSelect/onEmpty/then из §7.4/§7.8). */
+ * + редакторные onSelect/onEmpty/then из §7.4/§7.8; у capture успешный переход —
+ * канон `next` с алиасом `success`, §7.6/т23). */
 export function outgoingRefs(node: any): OutgoingRef[] {
   const refs: OutgoingRef[] = [];
   const push = (path: string, target: unknown, label?: string) => {
@@ -35,7 +36,7 @@ export function outgoingRefs(node: any): OutgoingRef[] {
   };
   const t = node?.type;
 
-  for (const field of ["next", "onFail", "onTimeout", "onSkip", "onSelect", "onEmpty", "then"]) {
+  for (const field of ["next", "success", "onFail", "onTimeout", "onSkip", "onSelect", "onEmpty", "then"]) {
     push(field, node?.[field]);
   }
   if (t === "condition") {

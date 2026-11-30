@@ -31,11 +31,11 @@ describe("валидатор: официальный пример §11", () => {
     expect(errors.map((e) => `${e.code}:${e.nodeId}:${e.message}`)).toEqual([]);
   });
 
-  it("предупреждения: ровно W121 для remind-day-before и done (они достижимы только через record-sink)", () => {
+  // t23: у ask-phone появился успешный `next: remind-day-before` (§7.6), поэтому
+  // пример грузится без единого W121 — все 18 узлов достижимы (D13).
+  it("0 предупреждений (W121 = 0): все узлы достижимы после t23", () => {
     const warns = res.issues.filter((i) => i.severity === "warning");
-    expect(warns).toHaveLength(2);
-    expect(warns.map((w) => w.nodeId).sort()).toEqual(["done", "remind-day-before"]);
-    expect(warns.every((w) => w.code === "W121")).toBe(true);
+    expect(warns).toEqual([]);
   });
 
   it("round-trip: сериализация парсенного примера валидна", () => {

@@ -437,6 +437,7 @@ function formCapture(ctx: FormCtx, c: HTMLElement): void {
   stBox.appendChild(row("saveTo.phone →", textInput(st.phone, (v) => setSt("phone", v), { placeholder: "phone" })));
   stBox.appendChild(row("saveTo.name →", textInput(st.name, (v) => setSt("name", v), { placeholder: "sysName (опц.)" })));
   c.appendChild(section("Сохранение контакта", stBox));
+  c.appendChild(refRow(ctx, "next → (после контакта получен; алиас success, §7.6)", "next"));
   c.appendChild(refRow(ctx, "onSkip → (написал текст)", "onSkip"));
   c.appendChild(row("timeoutMinutes", numInput(ctx.node.timeoutMinutes ?? 10, (v) => { ctx.node.timeoutMinutes = v ?? 10; ctx.changed(); }, { min: 1, max: 1440 })));
   c.appendChild(refRow(ctx, "onTimeout →", "onTimeout"));

@@ -230,13 +230,12 @@ internal sealed class ScenarioHarness : IDisposable
 internal static class ScenarioFixtures
 {
     /// <summary>
-    /// The §11 "booking" example copied verbatim from docs/scenario-dsl.md, with the single
-    /// documented deviation for the engine (see docs/scenario-engine.md): the capture node
-    /// <c>ask-phone</c> gets an explicit <c>next: remind-day-before</c> — the spec omits the
-    /// success transition for capture, which would make the reminder node unreachable (D1/D2
-    /// cannot both hold otherwise).
+    /// The §11 "booking" example, verbatim from docs/scenario-dsl.md (t23 revision: the capture
+    /// node <c>ask-phone</c> carries the success edge <c>next: remind-day-before</c> in the spec
+    /// itself, so no engine-side deviation is needed — see docs/scenario-engine.md §4, item 1,
+    /// closed by t23).
     /// </summary>
-    public static string BookingExample => Build();
+    public static string BookingExample => BookingOriginal;
 
     public const string CaptureTimer = """
         {
@@ -314,27 +313,10 @@ internal static class ScenarioFixtures
           "nodes": [ { "id": "start", "type": "start", "next": "b" }, { "id": "b", "type": "end", "text": "B" } ] }
         """;
 
-    private static string Build()
-    {
-        const string marker = @"""saveTo"": { ""phone"": ""phone"" },";
-        var occurrences = 0;
-        for (var i = 0; (i = BookingOriginal.IndexOf(marker, i, StringComparison.Ordinal)) >= 0; i += marker.Length)
-        {
-            occurrences++;
-        }
-
-        if (occurrences != 1)
-        {
-            throw new InvalidOperationException($"fixture deviation marker found {occurrences} times — did the spec text move?");
-        }
-
-        return BookingOriginal.Replace(
-            marker,
-            marker + " \"next\": \"remind-day-before\",",
-            StringComparison.Ordinal);
-    }
-
-    /// <summary>Verbatim §11 file (without the capture-next deviation) — used by the D1 loading test.</summary>
+    /// <summary>
+    /// Verbatim §11 file from docs/scenario-dsl.md (t23 revision: <c>ask-phone</c> includes the
+    /// success edge <c>"next": "remind-day-before"</c>) — used by the D1 loading test.
+    /// </summary>
     public static string BookingOriginal { get; } = """
         {
           "$schema": "https://maxbotkit.dev/schema/scenario-1.0.json",
@@ -438,6 +420,7 @@ internal static class ScenarioFixtures
               "text": "Нужен телефон: на него придёт напоминание. Нажмите кнопку — MAX подставит номер из профиля.",
               "buttonText": "📱 Поделиться телефоном",
               "saveTo": { "phone": "phone" },
+              "next": "remind-day-before",
               "onSkip": "give-up",
               "timeoutMinutes": 10,
               "onTimeout": "give-up" },
@@ -448,9 +431,9 @@ internal static class ScenarioFixtures
               "then": null,
               "next": "done" },
 
-            { "id": "done", "type": "end", "text": "Готово! Ждите напоминание ⏰" },
+            { "id": "done", "type": "end", "text": "⏳ Заявка отправлена! Мастер подтвердит, и мы напомним о визите." },
 
-            { "id": "bye", "type": "end", "text": "До встречи! 👋" }
+            { "id": "bye", "type": "end", "text": "До встречи! 👋 Новая запись — /start" }
           ]
         }
         """;
