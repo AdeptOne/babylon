@@ -67,13 +67,25 @@ public sealed class BookingFlow
 
     // ─── entry points ────────────────────────────────────────────────────────────────────
 
-    private Task HandleStartedAsync(BotStartedUpdate update, CancellationToken ct) =>
-        _api.SendKeyboardToUserAsync(update.ChatId, GreetingText(), MenuKeyboard(), ct);
+    private Task HandleStartedAsync(BotStartedUpdate update, CancellationToken ct)
+    {
+        // ВАЖНО: у bot_started `chat_id` — id ДИАЛОГА, а не пользователя: POST /messages с
+        // user_id=chat_id отвечает 404 error.not.found. Приветствие шлём на user.user_id.
+        if (update.User.UserId <= 0)
+        {
+            _logger.LogWarning("BotStarted без user_id (dialog {DialogId}), приветствие пропущено.", update.ChatId);
+            return Task.CompletedTask;
+        }
+
+        return _api.SendKeyboardToUserAsync(update.User.UserId, GreetingText(), MenuKeyboard(), ct);
+    }
 
     private async Task HandleMessageAsync(MessageCreatedUpdate update, CancellationToken ct)
     {
         var message = update.Message;
-        var userId = message.Recipient.UserId ?? message.Recipient.ChatId;
+        // В диалоге MAX recipient.user_id — это сам БОТ (получатель входящего сообщения),
+        // человек — sender.user_id; отправка на recipient.user_id даёт 403 chat.denied.
+        var userId = message.DialogUserId ?? message.Recipient.ChatId;
         if (userId is null or 0)
         {
             _logger.LogWarning("Message without a user/chat id, ignoring (mid {Mid}).", message.MessageId);

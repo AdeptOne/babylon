@@ -253,4 +253,33 @@ public class BookingFlowTests
         Assert.DoesNotContain(app.Api.CurrentKeyboard, b => b.Payload.Contains("2026-03-05", StringComparison.Ordinal));
         Assert.Contains(app.Api.CurrentKeyboard, b => b.Payload.Contains("2026-03-06", StringComparison.Ordinal));
     }
+
+    // ─── regression: real MAX addressing semantics (live incident t10) ─────────
+
+    [Fact]
+    public async Task BotStarted_greets_the_user_id_not_the_dialog_id()
+    {
+        await using var app = new TestApp();
+
+        await app.StartBotAsync(TestApp.CustomerId);
+
+        // bot_started.chat_id is the DIALOG id; POST /messages?user_id=<dialog id> answers
+        // 404 error.not.found — the greeting must go to user.user_id instead.
+        Assert.Equal(TestApp.CustomerId, app.Api.LastSent.TargetUserId);
+        Assert.DoesNotContain(app.Api.Sent, s => s.TargetUserId == TestApp.DialogId);
+        Assert.Contains(app.Api.ButtonsOfLastSent, b => b.Payload == "nav:book");
+    }
+
+    [Fact]
+    public async Task Dialog_messages_are_answered_to_the_sender_not_the_bot_recipient()
+    {
+        await using var app = new TestApp();
+
+        // TextUpdate mirrors a real DM update: recipient.user_id is the BOT itself
+        // (the recipient of an incoming message); addressing it yields 403 chat.denied.
+        await app.SendTextAsync(TestApp.CustomerId, "/start");
+
+        Assert.Equal(TestApp.CustomerId, app.Api.LastSent.TargetUserId);
+        Assert.DoesNotContain(app.Api.Sent, s => s.TargetUserId == TestApp.BotId);
+    }
 }

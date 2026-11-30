@@ -43,12 +43,13 @@ public static class MaxBotApiExtensions
     {
         ArgumentNullException.ThrowIfNull(message);
 
-        var targetId = message.ChatOrUserId
-            ?? throw new ArgumentException("Message has neither chat_id nor user_id.", nameof(message));
-
+        // In dialogs the counterpart is the message *sender*: recipient.user_id is the bot itself,
+        // and addressing it fails with 403 chat.denied ("Invalid chatId: 0").
         var request = message.Recipient.ChatType == ChatType.Dialog
-            ? SendMessageRequest.ToUser(message.Recipient.UserId ?? targetId)
-            : SendMessageRequest.ToChat(targetId);
+            ? SendMessageRequest.ToUser(message.DialogUserId
+                ?? throw new ArgumentException("Dialog message has neither sender.user_id nor recipient.user_id.", nameof(message)))
+            : SendMessageRequest.ToChat(message.ChatOrUserId
+                ?? throw new ArgumentException("Message has neither chat_id nor user_id.", nameof(message)));
 
         return api.SendMessageAsync(request, NewMessageBody.FromText(text), cancellationToken);
     }

@@ -57,10 +57,28 @@ public sealed class Message
     [JsonIgnore]
     public string? Text => Body?.Text;
 
-    /// <summary>Identifier of the chat/dialog the message belongs to.</summary>
-    /// <remarks>For dialogs the API fills either <c>chat_id</c> or <c>user_id</c>; use this helper to address replies.</remarks>
+    /// <summary>Identifier of the chat/dialog the message belongs to (the <c>chat_id</c> parameter for sends).</summary>
+    /// <remarks>
+    /// For dialogs this is the <em>dialog</em> identifier, which is valid as <c>chat_id</c> on
+    /// <c>POST /messages</c>. It is <b>not</b> a user id — do not pass it as <c>user_id</c> (that
+    /// fails with <c>404 error.not.found</c>). Prefer <see cref="DialogUserId"/> for replying to people.
+    /// </remarks>
     [JsonIgnore]
     public long? ChatOrUserId => Recipient.ChatId ?? Recipient.UserId;
+
+    /// <summary>
+    /// The counterpart <c>user_id</c> to reply to in a dialog, or <c>null</c> outside dialogs.
+    /// </summary>
+    /// <remarks>
+    /// In MAX dialogs <c>recipient.user_id</c> is the <em>recipient</em> of the message — i.e. the
+    /// bot itself for incoming updates. The human to reply to is therefore <c>sender.user_id</c>.
+    /// Sending to <c>recipient.user_id</c> addresses the bot's own dialog and fails with
+    /// <c>403 chat.denied</c> ("Invalid chatId: 0").
+    /// </remarks>
+    [JsonIgnore]
+    public long? DialogUserId => Recipient.ChatType == ChatType.Dialog
+        ? Sender?.UserId ?? Recipient.UserId
+        : null;
 }
 
 /// <summary>Body of a message: identifiers, text and attachments.</summary>

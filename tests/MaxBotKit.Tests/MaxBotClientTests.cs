@@ -76,6 +76,50 @@ public class MaxBotClientTests
     }
 
     [Fact]
+    public async Task ReplyAsync_in_dialog_targets_the_sender_user_id_not_the_bot_recipient()
+    {
+        // Regression (live incident): in real MAX dialog updates recipient.user_id is the BOT
+        // (recipient = who the message was sent to). Replying there fails 403 chat.denied;
+        // the human counterpart is sender.user_id. Also never address user_id=<dialog chat_id>
+        // (that yields 404 error.not.found).
+        var handler = new FakeHttpMessageHandler().RespondJson(
+            """{"message":{"recipient":{"chat_id":77,"chat_type":"dialog","user_id":42},"timestamp":1,"body":{"mid":"m","seq":1}}}""");
+        var (client, h) = CreateClient(handler);
+
+        var incoming = new Message
+        {
+            Sender = new User { UserId = 555, FirstName = "Human" },
+            Recipient = new Recipient { ChatId = 77, ChatType = ChatType.Dialog, UserId = 42 },
+            Body = new MessageBody { Mid = "src", Text = "привет" },
+        };
+
+        await client.ReplyAsync(incoming, "ответ");
+
+        var request = h.Requests[0];
+        Assert.Equal(HttpMethod.Post, request.Method);
+        Assert.Equal("user_id=555", request.RequestUri!.Query.TrimStart('?'));
+    }
+
+    [Fact]
+    public async Task ReplyAsync_in_chat_targets_chat_id()
+    {
+        var handler = new FakeHttpMessageHandler().RespondJson(
+            """{"message":{"recipient":{"chat_id":9,"chat_type":"chat"},"timestamp":1,"body":{"mid":"m","seq":1}}}""");
+        var (client, h) = CreateClient(handler);
+
+        var incoming = new Message
+        {
+            Sender = new User { UserId = 555, FirstName = "Human" },
+            Recipient = new Recipient { ChatId = 9, ChatType = ChatType.Chat },
+            Body = new MessageBody { Mid = "src", Text = "hello" },
+        };
+
+        await client.ReplyAsync(incoming, "hi");
+
+        Assert.Equal("chat_id=9", h.Requests[0].RequestUri!.Query.TrimStart('?'));
+    }
+
+    [Fact]
     public async Task SendMessage_to_chat_uses_chat_id_query_and_serializes_inline_keyboard()
     {
         var handler = new FakeHttpMessageHandler().RespondJson(

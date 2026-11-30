@@ -21,6 +21,12 @@ public sealed class TestApp : IAsyncDisposable
     public const long CustomerId = 101;
     public const long OtherUserId = 202;
 
+    /// <summary>The bot's own id: in real MAX dialogs incoming messages have recipient.user_id = bot.</summary>
+    public const long BotId = 900;
+
+    /// <summary>Dialog id (recipient.chat_id / bot_started.chat_id) — NOT a user id.</summary>
+    public const long DialogId = 800;
+
     /// <summary>Wed 2026-03-04 06:00 UTC — 09:00 in the UTC test zone (business opens at 09:00).</summary>
     public static readonly DateTimeOffset BaseNow = new(2026, 3, 4, 6, 0, 0, TimeSpan.Zero);
 
@@ -170,13 +176,26 @@ public sealed class TestApp : IAsyncDisposable
     public static MessageCreatedUpdate TextUpdate(long userId, string text) => new()
     {
         UpdateType = UpdateType.MessageCreated,
+        // Realistic MAX shape for a DM: the recipient of an incoming message is the BOT itself
+        // (recipient.user_id = bot), the human is the sender; recipient.chat_id is the dialog id.
         Message = new Message
         {
             Sender = new User { UserId = userId, FirstName = "Тест" },
-            Recipient = new Recipient { ChatType = ChatType.Dialog, UserId = userId },
+            Recipient = new Recipient { ChatId = DialogId, ChatType = ChatType.Dialog, UserId = BotId },
             Body = new MessageBody { Mid = Guid.NewGuid().ToString("N"), Text = text },
         },
     };
+
+    public static BotStartedUpdate StartUpdate(long userId) => new()
+    {
+        UpdateType = UpdateType.BotStarted,
+        ChatId = DialogId,
+        User = new User { UserId = userId, FirstName = "Тест" },
+    };
+
+    /// <summary>Simulates pressing "Start" in the dialog.</summary>
+    public Task StartBotAsync(long userId = CustomerId) =>
+        Router.RouteAsync(StartUpdate(userId), CancellationToken.None, throwOnHandlerError: true);
 
     public static MessageCallbackUpdate CallbackUpdate(string payload, long userId, string firstName, string lastName) => new()
     {

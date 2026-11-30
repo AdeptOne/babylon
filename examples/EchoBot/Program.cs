@@ -80,13 +80,15 @@ void ConfigureRouting(UpdateRouter router, IMaxBotApi api, DialogStateMachine di
     dialogs.Allow("idle", "chatting");
 
     router.OnBotStarted(async (update, ct) =>
-        await api.SendTextToUserAsync(update.ChatId, "Привет! Напишите мне что-нибудь — я повторяю 📝, /help покажет команды.", ct));
+        await api.SendTextToUserAsync(update.User.UserId, "Привет! Напишите мне что-нибудь — я повторяю 📝, /help покажет команды.", ct));
 
     router.OnMessage(async (update, ct) =>
     {
         var message = update.Message;
-        var userId = message.Recipient.UserId ?? message.Recipient.ChatId
-            ?? throw new InvalidOperationException("Message carries no recipient ids.");
+        // В диалоге recipient.user_id — это сам бот (получатель входящего сообщения), человек —
+        // sender.user_id; у bot_started chat_id — id диалога, слать надо на user.user_id.
+        var userId = message.DialogUserId ?? message.Recipient.ChatId
+            ?? throw new InvalidOperationException("Message carries no sender/recipient ids.");
         var text = message.Text ?? string.Empty;
 
         // Move new conversations to the "chatting" state on first message.
