@@ -10,3 +10,16 @@ TestResults/
 # Local secrets — never commit real bot tokens
 appsettings.Local.json
 **/appsettings.Development.json
+
+# SQLite databases (booking demo)
+*.db
+*.db-shm
+*.db-wal
+
+# dev-machine NuGet redirection (created by the agent sandbox, not part of the product)
+/.nuget-packages/
+/.nuget-http-cache/
+/nuget.config
+
+# team runtime state (not product)
+.agent-teams/
