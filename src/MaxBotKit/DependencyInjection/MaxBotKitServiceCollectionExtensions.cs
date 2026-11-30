@@ -42,6 +42,11 @@ public static class MaxBotKitServiceCollectionExtensions
 
         services.Configure<MaxBotOptions>(configuration.GetSection(MaxBotOptions.SectionName));
 
+        // MaxBot:CaCertificates:Path accepts a single string or a JSON array; the standard
+        // binder cannot express "string or array" on one key, so the bundle paths are
+        // bound explicitly (registered before the user delegate, which still wins).
+        services.Configure<MaxBotOptions>(options => options.CaCertificates = BindCaCertificates(configuration));
+
         // MAX_BOT_TOKEN overrides everything: it is the safest place for a secret in dev/prod.
         var envToken = configuration[MaxBotOptions.TokenEnvironmentVariable];
         if (!string.IsNullOrWhiteSpace(envToken))
@@ -82,6 +87,13 @@ public static class MaxBotKitServiceCollectionExtensions
             {
                 client.BaseAddress = new Uri(options.BaseUrl.TrimEnd('/') + "/");
             }
+        })
+        .ConfigurePrimaryHttpMessageHandler(sp =>
+        {
+            // Stock handler unless MaxBot:CaCertificates:Path is set, in which case the
+            // server chain is validated against the bundle instead of the system store.
+            var options = sp.GetRequiredService<IOptions<MaxBotOptions>>().Value;
+            return MaxBotHttpClientHandler.Create(options);
         });
 
         services.TryAddSingleton<SendThrottle>(sp =>
@@ -112,5 +124,29 @@ public static class MaxBotKitServiceCollectionExtensions
         }
 
         return services;
+    }
+
+    /// <summary>
+    /// Binds <c>MaxBot:CaCertificates:Path</c>, which accepts either a single string
+    /// ("Path": "/ca-bundle.pem") or an array ("Path": ["/a.pem", "/b.pem"]).
+    /// </summary>
+    private static CaCertificatesOptions BindCaCertificates(IConfiguration configuration)
+    {
+        var pathSection = configuration.GetSection(
+            $"{MaxBotOptions.SectionName}:{nameof(MaxBotOptions.CaCertificates)}:Path");
+
+        var scalar = pathSection.Value;
+        if (!string.IsNullOrWhiteSpace(scalar))
+        {
+            return new CaCertificatesOptions { Paths = new[] { scalar.Trim() } };
+        }
+
+        var paths = pathSection.GetChildren()
+            .Select(entry => entry.Value)
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Select(value => value!.Trim())
+            .ToList();
+
+        return new CaCertificatesOptions { Paths = paths };
     }
 }

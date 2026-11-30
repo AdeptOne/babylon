@@ -58,8 +58,8 @@ public class MaxApiException : Exception
 public sealed class MaxBotConfigurationException : Exception
 {
     /// <summary>Creates the exception with a human-readable remediation message.</summary>
-    public MaxBotConfigurationException(string message)
-        : base(message)
+    public MaxBotConfigurationException(string message, Exception? innerException = null)
+        : base(message, innerException)
     {
     }
 }
