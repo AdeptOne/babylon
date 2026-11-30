@@ -1,0 +1,126 @@
+{
+  "schemaVersion": "0.0.34",
+  "endpoints": {
+    "GET /me": {
+      "params": []
+    },
+    "GET /updates": {
+      "params": [
+        "limit",
+        "timeout",
+        "marker",
+        "types"
+      ]
+    },
+    "POST /messages": {
+      "params": [
+        "user_id",
+        "chat_id",
+        "disable_link_preview"
+      ],
+      "body": "NewMessageBody",
+      "bodyFields": [
+        "text",
+        "attachments",
+        "link",
+        "notify",
+        "format"
+      ]
+    },
+    "PUT /messages": {
+      "params": [
+        "message_id"
+      ],
+      "body": "NewMessageBody",
+      "bodyFields": [
+        "text",
+        "attachments",
+        "link",
+        "notify",
+        "format"
+      ]
+    },
+    "DELETE /messages": {
+      "params": [
+        "message_id"
+      ]
+    },
+    "POST /answers": {
+      "params": [
+        "callback_id",
+        "disable_link_preview"
+      ],
+      "body": "CallbackAnswer",
+      "bodyFields": [
+        "message",
+        "notification"
+      ]
+    }
+  },
+  "inbound": {
+    "UpdateList": [
+      "updates",
+      "marker"
+    ],
+    "Update": [
+      "update_type",
+      "timestamp"
+    ],
+    "Message": [
+      "sender",
+      "recipient",
+      "timestamp",
+      "link",
+      "body",
+      "stat",
+      "url"
+    ],
+    "MessageBody": [
+      "mid",
+      "seq",
+      "text",
+      "attachments",
+      "markup"
+    ],
+    "Recipient": [
+      "chat_id",
+      "chat_type",
+      "user_id",
+      "post_id"
+    ],
+    "Callback": [
+      "timestamp",
+      "callback_id",
+      "payload",
+      "user"
+    ],
+    "User": [
+      "user_id",
+      "first_name",
+      "last_name",
+      "username",
+      "is_bot",
+      "last_activity_time"
+    ]
+  },
+  "allPaths": [
+    "/answers",
+    "/chats/{chatId}",
+    "/chats/{chatId}/actions",
+    "/chats/{chatId}/members",
+    "/chats/{chatId}/members/admins",
+    "/chats/{chatId}/members/admins/{userId}",
+    "/chats/{chatId}/members/me",
+    "/chats/{chatId}/pin",
+    "/me",
+    "/me/commands",
+    "/messages",
+    "/messages/{messageId}",
+    "/messages/{messageId}/comments",
+    "/messages/{messageId}/comments/{commentId}",
+    "/subscriptions",
+    "/updates",
+    "/uploads",
+    "/videos/{videoToken}"
+  ]
+}

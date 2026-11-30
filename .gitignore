@@ -29,3 +29,7 @@ appsettings.Local.json
 
 # release archives ARE committed (product deliverable) — override [Rr]elease/
 !release/
+
+# python bytecode
+__pycache__/
+*.pyc
